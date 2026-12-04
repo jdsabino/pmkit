@@ -9,8 +9,9 @@ from datetime import date
 from pathlib import Path
 
 from pmkit import SCHEMA_VERSION, __version__
-from pmkit.io.validate import validate
-from pmkit.io.workbook import open_workbook
+import csv
+
+from pmkit.io.loader import load_project
 from pmkit.report.emit import header, validation_block
 
 
@@ -27,6 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--out", type=Path, help="Write one JSON file per workbook into this folder")
     v.add_argument("--quiet", action="store_true", help="Only print the summary line per file")
 
+    a = sub.add_parser("actuals", help="Show the merged actuals ledger with task assignment")
+    a.add_argument("workbook", type=Path)
+    a.add_argument("--as-of", type=date.fromisoformat)
+    a.add_argument("--csv", type=Path, help="Write the ledger as CSV (one line per task share)")
+
     sub.add_parser("project", help="Emit one JSON document per project (not built yet)")
     sub.add_parser("portfolio", help="Emit the portfolio document (not built yet)")
     return parser
@@ -35,11 +41,10 @@ def build_parser() -> argparse.ArgumentParser:
 def _cmd_validate(args) -> int:
     worst = 0
     for path in args.workbooks:
-        wb = open_workbook(path)
-        result = validate(wb, as_of=args.as_of)
-        as_of = args.as_of or result.overview.get("report_date")
-        doc = header(path, wb.sha256, as_of, "cli" if args.as_of else "report_date")
-        doc["validation"] = validation_block(result)
+        project = load_project(path, as_of=args.as_of)
+        as_of = args.as_of or project.validation.overview.get("report_date")
+        doc = header(path, project.workbook.sha256, as_of, "cli" if args.as_of else "report_date")
+        doc["validation"] = validation_block(project.findings)
         block = doc["validation"]
         c = block["counts"]
         print(f"{path.name}: {block['status']} "
@@ -56,6 +61,37 @@ def _cmd_validate(args) -> int:
     return worst
 
 
+LEDGER_COLUMNS = ["origin", "sheet", "row", "date", "period", "status", "source", "resource",
+                  "task_id", "route", "fraction", "hours", "amount", "reference", "note"]
+
+
+def _cmd_actuals(args) -> int:
+    project = load_project(args.workbook, as_of=args.as_of)
+    a = project.actuals
+    rows = [{
+        "origin": x.line.origin, "sheet": x.line.sheet, "row": x.line.row,
+        "date": x.line.date.isoformat() if x.line.date else "", "period": x.period,
+        "status": x.line.status, "source": x.line.source, "resource": x.line.resource or "",
+        "task_id": x.task_id or "", "route": x.route, "fraction": round(x.fraction, 6),
+        "hours": "" if x.hours is None else round(x.hours, 4), "amount": round(x.amount, 2),
+        "reference": x.line.reference or "", "note": x.line.note or "",
+    } for x in a.lines]
+    summary = a.assignment_summary()
+    total = sum(summary.values())
+    print(f"{args.workbook.name}: {len(rows)} ledger lines; export present: {a.export_present}")
+    for route, amount in summary.items():
+        share = f"{amount / total:.1%}" if total else "-"
+        print(f"  actuals assigned by {route:<12} {amount:>14,.2f}  {share}")
+    for f in a.findings:
+        print(f"  {f.severity.value:<7} {f.code:<26} {f.message}")
+    if args.csv:
+        with args.csv.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=LEDGER_COLUMNS)
+            w.writeheader()
+            w.writerows(rows)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -64,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "validate":
         return _cmd_validate(args)
+    if args.command == "actuals":
+        return _cmd_actuals(args)
     print(f"pmkit {args.command}: not implemented yet", file=sys.stderr)
     return 2
 

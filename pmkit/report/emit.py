@@ -8,8 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from pmkit import SCHEMA_VERSION, __version__
-from pmkit.io.findings import status_of
-from pmkit.io.validate import ValidationResult
+from pmkit.io.findings import Finding, status_of
 
 
 def header(source: Path, sha256: str, as_of: date | None, as_of_source: str) -> dict[str, Any]:
@@ -25,10 +24,10 @@ def header(source: Path, sha256: str, as_of: date | None, as_of_source: str) -> 
     }
 
 
-def validation_block(result: ValidationResult) -> dict[str, Any]:
-    counts = Counter(f.severity.value for f in result.findings)
+def validation_block(findings: list[Finding]) -> dict[str, Any]:
+    counts = Counter(f.severity.value for f in findings)
     return {
-        "status": status_of(result.findings),
+        "status": status_of(findings),
         "counts": {k: counts.get(k, 0) for k in ("error", "warning", "info")},
-        "findings": [f.to_json() for f in result.findings],
+        "findings": [f.to_json() for f in findings],
     }

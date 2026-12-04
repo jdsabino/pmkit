@@ -8,7 +8,15 @@ source workbook.
 pip install -e ".[dev]"
 pytest
 pmkit --version
+pmkit validate path/to/project.xlsx --out out/      # findings, sheet/row/field, JSON
+pmkit actuals path/to/project.xlsx --csv ledger.csv # export + Costs merged, task assignment
 ```
+
+Actuals: when the workbook has an `Export` table on the `raw-actuals` sheet (the company
+export pasted as-is), it is read in full as the record of imported actuals; Costs rows marked
+`Source = Import` are then ignored so nothing counts twice. Export lines carry no task, so each
+is assigned by rule: pro rata to the resource's planned hours in that period, else its only
+planned task, else "unallocated" (project totals only).
 
 The plan, phases and contract outline live in the project's plan document; the JSON
 contract is in `docs/json-schema.md` and `schema/`.
