@@ -4,20 +4,146 @@
   "title": "pmkit project document",
   "description": "Schema 0.1 skeleton. Blocks are added phase by phase; frozen at 1.0 before the presentation layer is built against it. See docs/json-schema.md.",
   "type": "object",
-  "required": ["schema_version", "generated_at", "as_of", "source_file"],
+  "required": [
+    "schema_version",
+    "generated_at",
+    "as_of",
+    "source_file"
+  ],
   "properties": {
-    "schema_version": {"type": "string", "pattern": "^\\d+\\.\\d+$"},
-    "generated_at": {"type": "string", "format": "date-time"},
-    "as_of": {"type": "string", "format": "date"},
-    "as_of_source": {"enum": ["cli", "report_date"]},
-    "source_file": {"type": "string"},
-    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "pmkit_version": {"type": "string"}
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "as_of": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "as_of_source": {
+      "enum": [
+        "cli",
+        "report_date"
+      ]
+    },
+    "source_file": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pmkit_version": {
+      "type": "string"
+    },
+    "validation": {
+      "$ref": "#/$defs/validation"
+    }
   },
   "$defs": {
     "reason": {
       "description": "Why a nullable value is null.",
-      "enum": ["NO_ACTUALS", "NO_ACTUAL_COST", "NO_PLANNED_HOURS", "NOT_ASSESSED", "VALIDATION_ERROR", "INSUFFICIENT_HISTORY", "NOT_APPLICABLE_LUMPSUM", "METHOD_REFUSED", "MIXED_CURRENCY"]
+      "enum": [
+        "NO_ACTUALS",
+        "NO_ACTUAL_COST",
+        "NO_PLANNED_HOURS",
+        "NOT_ASSESSED",
+        "VALIDATION_ERROR",
+        "INSUFFICIENT_HISTORY",
+        "NOT_APPLICABLE_LUMPSUM",
+        "METHOD_REFUSED",
+        "MIXED_CURRENCY"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "severity",
+        "code",
+        "sheet",
+        "row",
+        "field",
+        "value",
+        "message"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "sheet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {},
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "status",
+        "counts",
+        "findings"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "warnings",
+            "errors"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "error",
+            "warning",
+            "info"
+          ],
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        }
+      }
     }
   }
 }
