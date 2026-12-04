@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pmkit"
+version = "0.1.0"
+description = "Read-only PM analytics over project-control workbooks; emits schema-versioned JSON."
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.0", "openpyxl>=3.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "jsonschema>=4"]
+
+[project.scripts]
+pmkit = "pmkit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pmkit*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmkit.local/schema/portfolio.schema.json",
+  "title": "pmkit portfolio document",
+  "description": "Schema 0.1 skeleton. Filled in Phase 9.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "as_of"],
+  "properties": {
+    "schema_version": {"type": "string", "pattern": "^\\d+\\.\\d+$"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "as_of": {"type": "string", "format": "date"}
+  }
+}

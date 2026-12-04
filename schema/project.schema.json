@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmkit.local/schema/project.schema.json",
+  "title": "pmkit project document",
+  "description": "Schema 0.1 skeleton. Blocks are added phase by phase; frozen at 1.0 before the presentation layer is built against it. See docs/json-schema.md.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "as_of", "source_file"],
+  "properties": {
+    "schema_version": {"type": "string", "pattern": "^\\d+\\.\\d+$"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "as_of": {"type": "string", "format": "date"},
+    "as_of_source": {"enum": ["cli", "report_date"]},
+    "source_file": {"type": "string"},
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "pmkit_version": {"type": "string"}
+  },
+  "$defs": {
+    "reason": {
+      "description": "Why a nullable value is null.",
+      "enum": ["NO_ACTUALS", "NO_ACTUAL_COST", "NO_PLANNED_HOURS", "NOT_ASSESSED", "VALIDATION_ERROR", "INSUFFICIENT_HISTORY", "NOT_APPLICABLE_LUMPSUM", "METHOD_REFUSED", "MIXED_CURRENCY"]
+    }
+  }
+}
