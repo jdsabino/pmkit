@@ -9,7 +9,7 @@ def test_no_command_prints_help(capsys):
 
 
 def test_unimplemented_command_exits_nonzero():
-    assert main(["project"]) == 2
+    assert main(["portfolio"]) == 2
 
 
 def test_validate_template_writes_json(template_copy, tmp_path, capsys):

@@ -39,3 +39,40 @@ Each finding: `severity` (`error` blocks dependent figures; `warning` and `info`
 `code` (stable, upper snake case), `sheet`, `row` (Excel row number as seen in Excel, or null for
 whole-table or project-level findings), `field` (column header or Overview label), `value` (the
 offending value, dates as ISO strings) and `message` (plain-language explanation).
+
+## Blocks that can be unavailable
+
+Every computed block carries `available` (boolean), `reason` (`VALIDATION_ERROR` or null) and
+`blocking_findings[]` (code, sheet, row, field of each error that stopped it). When
+`available` is false every other key of the block is still present, valued null. A block is
+only blocked by errors in the inputs it uses: an orphan Task ID, for instance, does not block
+the budget, because no budget figure depends on tasks.
+
+## `project`
+
+`sap_code`, `name`, `description`, `start_date`, `end_date`, `report_date`, `period_type`,
+`t1_start`, `hours_per_week`, `weeks_per_period`, `total_budget`, `contingency_pct` as typed on
+Overview. `periods_total` counts periods from the one holding the start date to the one holding
+the end date; `periods_elapsed` counts whole periods of the project ended on or before `as_of`.
+`currency` comes from an optional `Currency` label on Overview (`currency_source: "overview"`),
+else from `--currency` / config (`"config"`), else null with `currency_reason: "NOT_SET"`.
+
+## `budget` (exercise 1)
+
+| Key | Meaning |
+| --- | --- |
+| `total_budget` | Overview Total budget (the envelope) |
+| `budget_log_envelope` | Baseline + Revisions on or before `as_of`, for comparison |
+| `planned`, `planned_hours` | Recomputed from the Resource map T cells (lumpsum T cells are money, no hours) |
+| `contingency`, `planned_with_contingency`, `headroom` | `planned × contingency_pct`; `total_budget − planned − contingency` |
+| `actual`, `committed`, `consumed`, `remaining` | Actual only; Committed only; their sum; `total_budget − consumed` |
+| `forecast_rows_total` | Forecast lines, never part of any other figure |
+| `actual_by_class` | Actual money per cost class (Hours, Materials, Trips and Accommodation, Adjustments, Other, ...) |
+| `distribution_by_type[]` | Per resource type: `planned`, `planned_hours`, `planned_pct` (of total planned), `actual`, `committed`, `actual_hours`, `cost_mode` when the whole type shares one |
+| `distribution_by_resource[]` | The same per resource, plus its `type` |
+| `reconciliation` | Latest Reported Balance on or before `as_of` against the ledger at that date, both net of commitments and actuals only, with the drift (reported − ledger) for each; null with `reconciliation_reason: "NO_REPORTED_BALANCE"` when there is none |
+| `basis` | Statuses per figure, sources, formulas, and how many lines dated after `as_of` were left out |
+
+Lines with no known resource (project-level cost classes, employees missing from Resources)
+are grouped in one distribution row whose `type` and `resource` are null, so the rows always
+add up to the totals.

@@ -13,6 +13,7 @@ import csv
 
 from pmkit.io.loader import load_project
 from pmkit.report.emit import header, validation_block
+from pmkit.report.project import project_document
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,7 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--as-of", type=date.fromisoformat)
     a.add_argument("--csv", type=Path, help="Write the ledger as CSV (one line per task share)")
 
-    sub.add_parser("project", help="Emit one JSON document per project (not built yet)")
+    pr = sub.add_parser("project", help="Emit one JSON document per project")
+    pr.add_argument("workbooks", nargs="+", type=Path)
+    pr.add_argument("--as-of", type=date.fromisoformat,
+                    help="Analysis date (default: each workbook's Report date)")
+    pr.add_argument("--out", type=Path, required=True, help="Folder for <workbook>.json files")
+    pr.add_argument("--currency", help="Currency code when Overview has no Currency label")
     sub.add_parser("portfolio", help="Emit the portfolio document (not built yet)")
     return parser
 
@@ -96,6 +102,20 @@ def _cmd_actuals(args) -> int:
     return 0
 
 
+def _cmd_project(args) -> int:
+    args.out.mkdir(parents=True, exist_ok=True)
+    worst = 0
+    for path in args.workbooks:
+        doc = project_document(load_project(path, as_of=args.as_of), args.as_of, args.currency)
+        target = args.out / f"{path.stem}.json"
+        target.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+        v, b = doc["validation"], doc["budget"]
+        state = "budget ok" if b["available"] else f"budget blocked ({len(b['blocking_findings'])} errors)"
+        print(f"{path.name}: {v['status']}, {state} -> {target}")
+        worst = max(worst, 1 if v["status"] == "errors" else 0)
+    return worst
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -106,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_validate(args)
     if args.command == "actuals":
         return _cmd_actuals(args)
+    if args.command == "project":
+        return _cmd_project(args)
     print(f"pmkit {args.command}: not implemented yet", file=sys.stderr)
     return 2
 
