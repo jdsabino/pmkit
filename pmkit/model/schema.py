@@ -28,6 +28,7 @@ class Col:
     kind: Kind = Kind.TEXT
     aux_list: str | None = None     # header of the Aux column holding allowed values
     required: bool = False          # must be non-blank when the row has an ID
+    optional_column: bool = False   # the column itself may be absent (added after template v3)
 
 
 @dataclass(frozen=True)
@@ -83,8 +84,9 @@ RESOURCE_MAP = TableSpec("tblResourceMap", "Resource map", "Alloc ID", (
 COSTS = TableSpec("tblCosts", "Costs", "Cost ID", (
     Col("Cost ID", required=True),
     Col("Date", Kind.DATE, required=True),
+    Col("Cost Class", Kind.ENUM, "Cost Class", optional_column=True),
     Col("Task ID"),
-    Col("Resource Name", required=True),
+    Col("Resource Name"),           # required for Hours lines only (checked in validate)
     Col("Hours", Kind.NUMBER),
     Col("Amount", Kind.NUMBER, required=True),
     Col("Status", Kind.ENUM, "Cost Status", required=True),
@@ -207,4 +209,9 @@ OVERVIEW_FIELDS: tuple[OverviewField, ...] = (
 )
 
 AUX_SHEET = "Aux"
+
+# Used when the Aux sheet has no "Cost Class" list yet.
+DEFAULT_AUX_LISTS: dict[str, tuple[str, ...]] = {
+    "Cost Class": ("Hours", "Materials", "Trips and Accommodation", "Adjustments", "Other"),
+}
 YES_NO = ("Yes", "No")

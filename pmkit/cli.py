@@ -61,7 +61,8 @@ def _cmd_validate(args) -> int:
     return worst
 
 
-LEDGER_COLUMNS = ["origin", "sheet", "row", "date", "period", "status", "source", "resource",
+LEDGER_COLUMNS = ["origin", "sheet", "row", "date", "period", "status", "source", "cost_class",
+                  "resource",
                   "task_id", "route", "fraction", "hours", "amount", "reference", "note"]
 
 
@@ -71,7 +72,8 @@ def _cmd_actuals(args) -> int:
     rows = [{
         "origin": x.line.origin, "sheet": x.line.sheet, "row": x.line.row,
         "date": x.line.date.isoformat() if x.line.date else "", "period": x.period,
-        "status": x.line.status, "source": x.line.source, "resource": x.line.resource or "",
+        "status": x.line.status, "source": x.line.source, "cost_class": x.line.cost_class,
+        "resource": x.line.resource or "",
         "task_id": x.task_id or "", "route": x.route, "fraction": round(x.fraction, 6),
         "hours": "" if x.hours is None else round(x.hours, 4), "amount": round(x.amount, 2),
         "reference": x.line.reference or "", "note": x.line.note or "",
@@ -82,6 +84,8 @@ def _cmd_actuals(args) -> int:
     for route, amount in summary.items():
         share = f"{amount / total:.1%}" if total else "-"
         print(f"  actuals assigned by {route:<12} {amount:>14,.2f}  {share}")
+    for cost_class, amount in sorted(a.by_class().items()):
+        print(f"  actuals of class {cost_class:<24} {amount:>14,.2f}")
     for f in a.findings:
         print(f"  {f.severity.value:<7} {f.code:<26} {f.message}")
     if args.csv:

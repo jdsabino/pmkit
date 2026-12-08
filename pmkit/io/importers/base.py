@@ -27,6 +27,7 @@ class ActualLine:
     source: str                  # "Import" | "Manual"
     reference: str | None = None
     note: str | None = None
+    cost_class: str = "Other"    # Hours | Materials | Trips and Accommodation | Adjustments | Other
 
 
 @dataclass
@@ -40,4 +41,5 @@ class ImportResult:
 class ActualsAdapter(Protocol):
     name: str
 
-    def read(self, table, overview: dict, resources: dict[str, dict]) -> ImportResult: ...
+    def read(self, table, overview: dict, resources: dict[str, dict],
+             classes: tuple[str, ...]) -> ImportResult: ...

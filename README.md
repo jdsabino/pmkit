@@ -18,5 +18,12 @@ export pasted as-is), it is read in full as the record of imported actuals; Cost
 is assigned by rule: pro rata to the resource's planned hours in that period, else its only
 planned task, else "unallocated" (project totals only).
 
+Cost classes: Hours, Materials, Trips and Accommodation, Adjustments, Other (extendable with a
+`Cost Class` list on Aux). Only **Hours** lines are tied to tasks. The other classes are
+project-level costs by design (they still count in every project total), unless a Costs row
+names a Task ID itself. Costs takes an optional `Cost Class` column; without it, a row for an
+hourly resource with hours is Hours and anything else is Other. Export lines: `Personnel Costs`
+is Hours, a Cost Type that already is a class name is used as is, and anything else is Other.
+
 The plan, phases and contract outline live in the project's plan document; the JSON
 contract is in `docs/json-schema.md` and `schema/`.

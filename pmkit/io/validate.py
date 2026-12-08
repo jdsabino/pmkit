@@ -17,6 +17,7 @@ from pmkit.io.findings import Finding, Severity
 from pmkit.io.overview import read_overview
 from pmkit.io.workbook import (RawTable, RawWorkbook, as_date, as_number, is_blank,
                                is_excel_error)
+from pmkit.model.cost_class import class_for_costs_row, needs_task
 from pmkit.model.periods import PeriodCalendar, PeriodType
 from pmkit.model.schema import (COSTS, DELIVERABLES, EVENTS, RESOURCE_MAP, RESOURCES, T_COL,
                                 TABLES, WBS, BUDGET_LOG, YES_NO, Kind, TableSpec)
@@ -64,9 +65,15 @@ def validate(wb: RawWorkbook, as_of: date | None = None,
                         f"Excel Table '{spec.table}' not found.")
             continue
         missing = [c.name for c in spec.inputs if c.name not in table.headers]
-        for name in missing:
-            out.add(Severity.ERROR, "MISSING_COLUMN", table.sheet, None, name, None,
-                    f"Column '{name}' is missing from {spec.table}.")
+        for c in spec.inputs:
+            if c.name not in missing:
+                continue
+            if c.optional_column:
+                out.add(Severity.INFO, "COLUMN_ABSENT", table.sheet, None, c.name, None,
+                        f"Optional column '{c.name}' is not in {spec.table}; pmkit derives it.")
+            else:
+                out.add(Severity.ERROR, "MISSING_COLUMN", table.sheet, None, c.name, None,
+                        f"Column '{c.name}' is missing from {spec.table}.")
         if spec.t_columns:
             t_columns = {int(m.group(1)): h for h in table.headers if (m := T_COL.match(h))}
             if not t_columns:
@@ -300,17 +307,26 @@ def _project_checks(result: ValidationResult, out: _Collector, as_of: date | Non
             if not is_blank(tid) and tasks and str(tid) not in tasks:
                 out.add(Severity.ERROR, "ORPHAN_TASK_ID", COSTS.sheet, row, "Task ID", tid,
                         f"Cost {v['Cost ID']} points to a task that is not in WBS.")
+            hours = as_number(v.get("Hours"))
+            rv = resources[rname][1] if rname in resources else {}
+            cost_class = class_for_costs_row(v.get("Cost Class"), rv.get("Cost Mode"), hours)
+            if needs_task(cost_class):
+                if not rname:
+                    out.add(Severity.ERROR, "MISSING_VALUE", COSTS.sheet, row, "Resource Name", None,
+                            f"{cost_class} lines need a Resource Name.")
+                if hours is None:
+                    out.add(Severity.WARNING, "HOURS_LINE_WITHOUT_HOURS", COSTS.sheet, row, "Hours",
+                            None, f"Cost {v['Cost ID']} is class {cost_class} but has no Hours.")
             if rname and rname not in resources:
                 out.add(Severity.ERROR, "UNKNOWN_RESOURCE", COSTS.sheet, row, "Resource Name",
                         rname, f"{rname} is not in Resources.")
             elif rname:
-                rv = resources[rname][1]
-                hours = as_number(v.get("Hours"))
                 if rv.get("Cost Mode") == "Lumpsum" and hours:
                     out.add(Severity.WARNING, "LUMPSUM_WITH_HOURS", COSTS.sheet, row, "Hours", hours,
                             f"{rname} is Lumpsum; hours on its cost rows are ignored.")
                 rate = as_number(rv.get("Rate"))
-                if rv.get("Cost Mode") == "Hourly" and hours is not None and rate is not None:
+                if (needs_task(cost_class) and rv.get("Cost Mode") == "Hourly"
+                        and hours is not None and rate is not None):
                     if round(hours * rate - amount, 2) != 0:
                         out.add(Severity.WARNING, "CHECK_FLAG", COSTS.sheet, row, "Amount", amount,
                                 f"Hours x Rate = {hours:g} x {rate:g} = {hours * rate:,.2f}, "

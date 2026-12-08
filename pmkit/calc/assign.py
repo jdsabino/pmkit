@@ -7,6 +7,8 @@ Routes, in order:
   period_plan  the resource has planned work in that period: split pro rata to it
   single_task  no plan in that period, but the resource is planned on exactly one task
   unallocated  none of the above: counts in project totals, in no task
+  project_level  not task work by its cost class (Materials, Trips and Accommodation,
+               Adjustments, Other): a project-level cost by design, not a gap
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from dataclasses import dataclass
 
 from pmkit.calc.plan import Allocation
 
-ROUTES = ("given", "period_plan", "single_task", "unallocated")
+ROUTES = ("given", "period_plan", "single_task", "unallocated", "project_level")
 
 
 @dataclass(frozen=True)
@@ -26,9 +28,12 @@ class Share:
 
 
 def assign(resource: str | None, period: int | None, task_id: str | None,
-           allocations: list[Allocation]) -> list[Share]:
+           allocations: list[Allocation], task_work: bool = True) -> list[Share]:
+    """task_work=False for cost classes that do not belong to a task (only Hours do)."""
     if task_id:
         return [Share(task_id, 1.0, "given")]
+    if not task_work:
+        return [Share(None, 1.0, "project_level")]
     if not resource:
         return [Share(None, 1.0, "unallocated")]
     mine = [a for a in allocations if a.resource == resource]
