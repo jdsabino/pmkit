@@ -15,6 +15,8 @@ from datetime import date, datetime
 from pmkit.io.findings import Finding, Severity
 from pmkit.io.importers.base import ActualLine, ImportResult
 from pmkit.io.workbook import RawTable, as_number, is_blank, is_excel_error
+from pmkit.model.cost_class import HOURS, class_for_export
+from pmkit.model.schema import DEFAULT_AUX_LISTS
 
 PERSONNEL = "Personnel Costs"
 PROJECT_COSTS = "Project Costs"
@@ -49,8 +51,8 @@ def _code(value) -> str | None:
 class CompanyExportAdapter:
     name = "company_export"
 
-    def read(self, table: RawTable | None, overview: dict,
-             resources: dict[str, dict]) -> ImportResult:
+    def read(self, table: RawTable | None, overview: dict, resources: dict[str, dict],
+             classes: tuple[str, ...] = DEFAULT_AUX_LISTS["Cost Class"]) -> ImportResult:
         result = ImportResult()
         if table is None:
             return result
@@ -59,6 +61,7 @@ class CompanyExportAdapter:
         wrong_code: list[tuple[int, str]] = []
         totals: list[tuple[int, float]] = []
         seen: Counter = Counter()
+        unmapped: Counter = Counter()
 
         for row, v in table.rows:
             if all(is_blank(x) for x in v.values()):
@@ -94,33 +97,33 @@ class CompanyExportAdapter:
             employee = str(v.get("Employee Name") or "").strip() or None
             supplier = str(v.get("Supplier") or "").strip() or None
             qty = as_number(v.get("Actual Quantity"))
-            resource: str | None
+            cost_class, mapped = class_for_export(cost_type, classes)
+            if not mapped:
+                unmapped[cost_type or "(blank)"] += 1
             hours: float | None = None
-            if cost_type == PERSONNEL:
+            if cost_class == HOURS:
                 resource = employee
                 hours = qty
                 if employee and employee not in resources:
                     unknown_people[employee].append(row)
-            elif cost_type == PROJECT_COSTS:
-                resource = PROJECT_COSTS if PROJECT_COSTS in resources else None
-                if resource is None:
-                    result.findings.append(Finding(
-                        Severity.WARNING, "UNKNOWN_RESOURCE", SHEET, row, "Cost Type", cost_type,
-                        "No 'Project Costs' resource in Resources; line counted at project level."))
+            elif cost_type == PROJECT_COSTS and PROJECT_COSTS in resources:
+                resource = PROJECT_COSTS
             else:
-                resource = None
-                result.findings.append(Finding(
-                    Severity.WARNING, "UNKNOWN_COST_TYPE", SHEET, row, "Cost Type", cost_type,
-                    "Cost Type is neither Personnel Costs nor Project Costs; counted at project "
-                    "level without hours."))
+                resource = None     # project-level cost: no resource needed
 
-            note = " / ".join(x for x in (supplier, employee if cost_type != PERSONNEL else None) if x)
+            note = " / ".join(x for x in (supplier, employee if cost_class != HOURS else None) if x)
             key = tuple(v.get(h) for h in table.headers)
             seen[key] += 1
             result.lines.append(ActualLine("export", SHEET, row, d, resource, None, hours, amount,
-                                           "Actual", "Import", None, note or None))
+                                           "Actual", "Import", None, note or None, cost_class))
 
         result.present = bool(result.lines)
+        if unmapped:
+            listed = ", ".join(f"{k} ({n})" for k, n in unmapped.most_common())
+            result.findings.append(Finding(
+                Severity.INFO, "EXPORT_COST_TYPE_UNMAPPED", SHEET, None, "Cost Type", listed,
+                f"Cost Type(s) {listed} are not one of the cost classes ({', '.join(classes)}); "
+                f"counted as Other at project level."))
         if wrong_code:
             rows = [r for r, _ in wrong_code]
             codes = sorted({c for _, c in wrong_code})

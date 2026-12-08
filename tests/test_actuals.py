@@ -138,7 +138,7 @@ def test_template_without_export_keeps_costs_rows(template_copy):
     committed = sum(x.amount for x in a.lines if x.line.status == "Committed")
     assert (actual, committed) == (7575, 15000)
     assert a.assignment_summary() == {"given": 7575, "period_plan": 0, "single_task": 0,
-                                      "unallocated": 0}
+                                      "unallocated": 0, "project_level": 0}
 
 
 def test_anonymous_export(anonymous_copy):
@@ -160,5 +160,5 @@ def test_actuals_cli_writes_csv(anonymous_copy, tmp_path):
     out = tmp_path / "ledger.csv"
     assert main(["actuals", str(anonymous_copy), "--csv", str(out)]) == 0
     lines = out.read_text().splitlines()
-    assert lines[0].startswith("origin,sheet,row,date,period")
+    assert lines[0].startswith("origin,sheet,row,date,period,status,source,cost_class")
     assert len(lines) == 1 + 120
