@@ -13,7 +13,8 @@
     "validation",
     "budget",
     "burn",
-    "capacity"
+    "capacity",
+    "progress"
   ],
   "properties": {
     "schema_version": {
@@ -61,6 +62,9 @@
     },
     "capacity": {
       "$ref": "#/$defs/capacity"
+    },
+    "progress": {
+      "$ref": "#/$defs/progress"
     }
   },
   "$defs": {
@@ -1021,6 +1025,320 @@
           ],
           "items": {
             "type": "string"
+          }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "progress_task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "wbs_code",
+        "name",
+        "row",
+        "start_date",
+        "end_date",
+        "duration_days",
+        "pct_complete",
+        "pct_reason",
+        "planned_cost",
+        "planned_hours",
+        "earned_value",
+        "actual_cost",
+        "committed",
+        "actual_hours",
+        "effort_progress",
+        "cpi",
+        "cpi_reason"
+      ],
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "wbs_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "type": "integer"
+        },
+        "start_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "duration_days": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pct_complete": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pct_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NOT_ASSESSED"
+              ]
+            }
+          ]
+        },
+        "planned_cost": {
+          "type": "number"
+        },
+        "planned_hours": {
+          "type": "number"
+        },
+        "earned_value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_cost": {
+          "type": "number"
+        },
+        "committed": {
+          "type": "number"
+        },
+        "actual_hours": {
+          "type": "number"
+        },
+        "effort_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cpi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cpi_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NOT_ASSESSED",
+                "NO_ACTUAL_COST"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "weighting",
+        "blank_pct",
+        "budget_progress",
+        "value_progress",
+        "effort_progress",
+        "effort_progress_people",
+        "schedule_progress",
+        "unweighted_mean_pct",
+        "cpi",
+        "cpi_tasks_only",
+        "earned_value",
+        "actual_cost",
+        "actual_cost_on_tasks",
+        "consumed",
+        "planned_hours",
+        "actual_hours",
+        "planned_hours_people",
+        "actual_hours_people",
+        "excluded_tasks",
+        "tasks",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "weighting": {
+          "enum": [
+            "cost",
+            null
+          ]
+        },
+        "blank_pct": {
+          "enum": [
+            "exclude",
+            "zero",
+            null
+          ]
+        },
+        "budget_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "effort_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "effort_progress_people": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "schedule_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unweighted_mean_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cpi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cpi_tasks_only": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "earned_value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_cost": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_cost_on_tasks": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_hours_people": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_hours_people": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "excluded_tasks": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "tasks": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/progress_task"
           }
         },
         "basis": {

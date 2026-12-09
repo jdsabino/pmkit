@@ -99,3 +99,37 @@ peaks), `peak_*`, and `by_period[]` with `hours`, `fte`, `available_hours`, `uti
 never on the average. `by_period[]` at block level sums people hours, people FTE and instrument
 hours. `excluded_lumpsum_resources` lists lumpsum resources, which consume no capacity.
 Cross-project load (the same person on several projects) comes with the portfolio.
+
+## `progress` (exercise 6)
+
+Four measures, cost-weighted (`weighting: "cost"`), all fractions (0.47 = 47%):
+
+| Key | Definition |
+| --- | --- |
+| `budget_progress` | (Actual + Committed, every line) ÷ Overview Total budget |
+| `value_progress` | Σ(pct × planned_cost) ÷ Σ(planned_cost), over assessed tasks |
+| `effort_progress` | Actual hours of every hourly resource, people and equipment ÷ planned hours; `effort_progress_people` counts People only |
+| `schedule_progress` | Σ(duration × pct) ÷ Σ(duration), duration = End − Start + 1 calendar days (inclusive; the workbook's Overview omits the + 1) |
+| `cpi` | earned value ÷ every Actual line; null when actual cost is 0, never infinity |
+| `cpi_tasks_only` | earned value ÷ Actual lines assigned to a WBS task (leaves out trips, adjustments and other project-level classes) |
+| `unweighted_mean_pct` | plain mean of % Complete, shown only for comparison |
+
+There are only two independent inputs: the Costs ledger (budget, effort) and the human
+% Complete (value, schedule). Value and schedule share an input, so their agreement is not
+corroboration; the informative comparisons are value vs budget and value vs effort.
+
+`blank_pct` (`exclude` by default, `zero` with `--blank-pct zero`): with `exclude`, a blank
+% Complete means not assessed; the task drops out of value, schedule and earned value and is
+listed in `excluded_tasks`, while its costs still count in budget, effort and CPI.
+
+`tasks[]` gives per task: dates, inclusive `duration_days`, `pct_complete` (null with
+`pct_reason: "NOT_ASSESSED"`), planned cost and hours, `earned_value`, actual cost, committed,
+actual hours, `effort_progress` and `cpi` (null with `cpi_reason` `NO_ACTUAL_COST` or
+`NOT_ASSESSED`). At task level value progress is just `pct_complete`.
+
+Tautology check: when % Complete is within 2 percentage points of actual ÷ planned hours
+(`PCT_TRACKS_EFFORT`) or actual ÷ planned cost (`PCT_TRACKS_COST`) on at least 80% of at least
+three comparable tasks, a warning is added to `validation`. It flags a symptom only.
+
+Gating: errors on the budget's inputs, on WBS Task ID, dates or % Complete, or on Resource map
+or Costs Task ID block the whole block.

@@ -32,3 +32,7 @@ contract is in `docs/json-schema.md` and `schema/`.
 Every `pmkit project` run writes a new file, `<workbook>_<YYYY-MM-DD_HHMMSS>.json` (local time),
 into the `--out` folder, so earlier runs are kept as snapshots of the plan over time. Use
 `--overwrite` to write a single `<workbook>.json` that is replaced on each run instead.
+
+Progress (exercise 6) reports four cost-weighted measures and CPI, per task and for the
+project. A blank % Complete is treated as not assessed and the task is left out of value and
+schedule progress; pass `--blank-pct zero` to count it as 0% instead.

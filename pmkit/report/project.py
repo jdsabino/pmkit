@@ -11,12 +11,14 @@ from typing import Any
 
 from pmkit.calc.burn import required_burn
 from pmkit.calc.capacity import CapacityResource, compute_capacity
+from pmkit.calc.progress import TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, \
+    tracking_signals
 from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, Resource, \
     compute_budget
 from pmkit.io.findings import Finding, Severity
 from pmkit.io.loader import LoadedProject
 from pmkit.io.workbook import as_date, as_number
-from pmkit.model.schema import BUDGET_LOG, RESOURCES
+from pmkit.model.schema import BUDGET_LOG, RESOURCES, WBS
 from pmkit.report.emit import header, validation_block
 
 MONEY_DP, PCT_DP, HOURS_DP = 2, 6, 2
@@ -293,8 +295,131 @@ def capacity_block(p: LoadedProject) -> dict[str, Any]:
     }
 
 
-def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None
-                     ) -> dict[str, Any]:
+PROGRESS_DEPENDS_ON: dict[str, set[str] | None] = {
+    **BUDGET_DEPENDS_ON,
+    "Resource map": {"Alloc ID", "Resource Name", "Task ID"},
+    "Costs": BUDGET_DEPENDS_ON["Costs"] | {"Task ID"},
+    "WBS": {"Task ID", "Start Date", "End Date", "% Complete"},
+}
+PROGRESS_VALUE_KEYS = (
+    "weighting", "blank_pct", "budget_progress", "value_progress", "effort_progress",
+    "effort_progress_people", "schedule_progress", "unweighted_mean_pct", "cpi", "cpi_tasks_only",
+    "earned_value", "actual_cost", "actual_cost_on_tasks", "consumed", "planned_hours",
+    "actual_hours", "planned_hours_people", "actual_hours_people", "excluded_tasks", "tasks",
+    "basis")
+
+
+def _r(x: float | None, dp: int) -> float | None:
+    return None if x is None else round(x, dp)
+
+
+def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclude"
+                   ) -> tuple[dict[str, Any], list[Finding]]:
+    """Exercise 6. Returns the block and the tautology-check findings (warnings)."""
+    ov = p.validation.overview
+    found = blocking(p.findings, PROGRESS_DEPENDS_ON)
+    if found or ov.get("total_budget") is None or WBS.table not in p.validation.tables:
+        return _blocked("VALIDATION_ERROR", found, PROGRESS_VALUE_KEYS), []
+    tasks, rows = [], {}
+    for row, v in p.validation.tables[WBS.table].rows:
+        if not v.get("Task ID"):
+            continue
+        tid = str(v["Task ID"])
+        rows[tid] = row
+        tasks.append(TaskInput(tid, None if v.get("WBS Code") is None else str(v["WBS Code"]),
+                               v.get("Task"), as_date(v.get("Start Date")),
+                               as_date(v.get("End Date")), as_number(v.get("% Complete"))))
+    resources, _, _ = budget_inputs(p)
+    types = {name: r.type for name, r in resources.items()}
+    lines = [LedgerLine(a.line.date, a.line.status, a.amount, a.hours, a.task_id,
+                        types.get(a.line.resource or "")) for a in p.actuals.lines]
+    pr = compute_progress(tasks, p.validation.allocations, types, lines, ov["total_budget"],
+                          as_of, blank_pct)
+
+    extra = []
+    for sig in tracking_signals(pr):
+        what = "hours spent / planned hours" if sig.code == "PCT_TRACKS_EFFORT" \
+            else "actual cost / planned cost"
+        extra.append(Finding(Severity.WARNING, sig.code, WBS.sheet, None, "% Complete",
+                             ", ".join(sig.matching),
+                             f"% Complete is within {TRACK_TOLERANCE * 100:g} percentage points of {what} on "
+                             f"{len(sig.matching)} of {sig.compared} tasks. If it is being set "
+                             f"from that ratio, the comparison it feeds is a tautology."))
+
+    def task(t):
+        return {
+            "task_id": t.task.task_id, "wbs_code": t.task.wbs_code, "name": t.task.name,
+            "row": rows[t.task.task_id],
+            "start_date": t.task.start.isoformat() if t.task.start else None,
+            "end_date": t.task.end.isoformat() if t.task.end else None,
+            "duration_days": t.duration_days,
+            "pct_complete": frac(t.task.pct),
+            "pct_reason": None if t.task.pct is not None else "NOT_ASSESSED",
+            "planned_cost": money(t.planned_cost),
+            "planned_hours": round(t.planned_hours, HOURS_DP),
+            "earned_value": money(t.earned_value),
+            "actual_cost": money(t.actual_cost), "committed": money(t.committed),
+            "actual_hours": round(t.actual_hours, HOURS_DP),
+            "effort_progress": frac(t.effort_progress),
+            "cpi": _r(t.cpi, 4),
+            "cpi_reason": None if t.cpi is not None else (
+                "NOT_ASSESSED" if t.earned_value is None else "NO_ACTUAL_COST"),
+        }
+
+    block = {
+        "available": True, "reason": None, "blocking_findings": [],
+        "weighting": "cost", "blank_pct": blank_pct,
+        "budget_progress": frac(pr.budget_progress),
+        "value_progress": frac(pr.value_progress),
+        "effort_progress": frac(pr.effort_progress),
+        "effort_progress_people": frac(pr.effort_progress_people),
+        "schedule_progress": frac(pr.schedule_progress),
+        "unweighted_mean_pct": frac(pr.unweighted_mean_pct),
+        "cpi": _r(pr.cpi, 4), "cpi_tasks_only": _r(pr.cpi_tasks_only, 4),
+        "earned_value": money(pr.earned_value),
+        "actual_cost": money(pr.actual_cost),
+        "actual_cost_on_tasks": money(pr.actual_cost_on_tasks),
+        "consumed": money(pr.consumed),
+        "planned_hours": round(pr.planned_hours, HOURS_DP),
+        "actual_hours": round(pr.actual_hours, HOURS_DP),
+        "planned_hours_people": round(pr.planned_hours_people, HOURS_DP),
+        "actual_hours_people": round(pr.actual_hours_people, HOURS_DP),
+        "excluded_tasks": pr.excluded_tasks,
+        "tasks": [task(t) for t in pr.tasks],
+        "basis": {
+            "as_of": as_of.isoformat() if as_of else None,
+            "independent_inputs": "Only two: the Costs ledger (budget, effort) and the human "
+                                  "% Complete in WBS (value, schedule). Value and schedule share "
+                                  "an input; their agreement is not corroboration. The "
+                                  "informative comparisons are value vs budget and value vs effort.",
+            "budget_progress": "(Actual + Committed, all lines) / Overview Total budget",
+            "value_progress": "sum(pct x planned_cost) / sum(planned_cost), over assessed tasks",
+            "effort_progress": "Actual hours, every hourly resource (people and equipment) / "
+                               "planned hours from the Resource map; effort_progress_people "
+                               "counts People resources only",
+            "schedule_progress": "sum(duration x pct) / sum(duration); duration is "
+                                 "End - Start + 1 calendar days (inclusive; the workbook omits "
+                                 "the + 1)",
+            "unweighted_mean_pct": "plain mean of % Complete, shown only to compare; not a measure",
+            "cpi": "earned_value / every Actual line (project-level classes included); null "
+                   "when actual cost is 0",
+            "cpi_tasks_only": "earned_value / Actual lines assigned to a WBS task",
+            "task_cpi": "task earned value / Actual lines assigned to that task",
+            "blank_pct": "exclude: a blank % Complete is not assessed and the task drops out "
+                         "of value, schedule and earned value (its costs still count in budget, "
+                         "effort and CPI). zero: blank counts as 0%",
+            "lumpsum": "Lumpsum allocations earn value on the task's % Complete",
+            "pct_source": "WBS % Complete is authoritative; the Deliverables % is informational",
+            "zero_planned_cost": "a task with no planned cost has no weight in value progress "
+                                 "(see ZERO_COST_TASK)",
+            "lines_after_as_of_excluded": pr.lines_after_as_of,
+        },
+    }
+    return block, extra
+
+
+def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
+                     blank_pct: str = "exclude") -> dict[str, Any]:
     ov = p.validation.overview
     as_of = as_of_cli or ov.get("report_date")
     if ov.get("currency"):
@@ -305,8 +430,11 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
         currency, source = None, None
     doc = header(p.path, p.workbook.sha256, as_of, "cli" if as_of_cli else "report_date")
     doc["project"] = project_block(p, as_of, currency, source)
-    doc["validation"] = validation_block(p.findings)
+    progress, extra = progress_block(p, as_of, blank_pct)
+    doc["validation"] = validation_block(sorted(
+        p.findings + extra, key=lambda f: (f.severity.rank, f.sheet or "", f.row or 0)))
     doc["budget"] = budget_block(p, as_of)
     doc["burn"] = burn_block(doc["project"], doc["budget"])
     doc["capacity"] = capacity_block(p)
+    doc["progress"] = progress
     return doc
