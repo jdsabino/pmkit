@@ -10,7 +10,7 @@ pytest
 pmkit --version           # the minor version is the plan phase, e.g. 0.4 = Phase 4
 pmkit validate path/to/project.xlsx --out out/      # findings, sheet/row/field, JSON
 pmkit actuals path/to/project.xlsx --csv ledger.csv # export + Costs merged, task assignment
-pmkit project path/to/project.xlsx --out out/ --currency EUR  # project JSON (budget so far)
+pmkit project path/to/project.xlsx --out out/ --currency EUR  # project JSON, one dated file per run
 ```
 
 Actuals: when the workbook has an `Export` table on the `raw-actuals` sheet (the company
@@ -28,3 +28,7 @@ is Hours, a Cost Type that already is a class name is used as is, and anything e
 
 The plan, phases and contract outline live in the project's plan document; the JSON
 contract is in `docs/json-schema.md` and `schema/`.
+
+Every `pmkit project` run writes a new file, `<workbook>_<YYYY-MM-DD_HHMMSS>.json` (local time),
+into the `--out` folder, so earlier runs are kept as snapshots of the plan over time. Use
+`--overwrite` to write a single `<workbook>.json` that is replaced on each run instead.
