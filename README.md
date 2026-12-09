@@ -5,9 +5,9 @@ validates them, computes PM analytics and emits schema-versioned JSON. It never 
 source workbook.
 
 ```
-pip install -e ".[dev]"
+pip install -e ".[dev]"     # -e matters: switching branches then changes what runs
 pytest
-pmkit --version
+pmkit --version           # the minor version is the plan phase, e.g. 0.4 = Phase 4
 pmkit validate path/to/project.xlsx --out out/      # findings, sheet/row/field, JSON
 pmkit actuals path/to/project.xlsx --csv ledger.csv # export + Costs merged, task assignment
 pmkit project path/to/project.xlsx --out out/ --currency EUR  # project JSON (budget so far)
