@@ -271,6 +271,16 @@ def _project_checks(result: ValidationResult, out: _Collector, as_of: date | Non
                             f"({s} to {e}).")
     result.allocations = allocations
 
+    # Hourly resources with planned work but no ceiling: utilisation cannot be judged.
+    planned_hours_by_res: dict[str, float] = {}
+    for a in allocations:
+        planned_hours_by_res[a.resource] = planned_hours_by_res.get(a.resource, 0.0) + a.planned_hours
+    for name, (row, v) in resources.items():
+        if planned_hours_by_res.get(name) and as_number(v.get("Max FTE")) is None:
+            out.add(Severity.WARNING, "NO_AVAILABILITY", RESOURCES.sheet, row, "Max FTE", None,
+                    f"{name} has planned hours but no Max FTE, so its over-allocation cannot be "
+                    f"checked. For instruments, Max FTE is their availability (1 = a full week).")
+
     # Plan window vs project dates
     if cal and start and end and result.t_columns:
         last_t = max(result.t_columns)

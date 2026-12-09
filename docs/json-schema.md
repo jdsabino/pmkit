@@ -86,3 +86,16 @@ add up to the totals.
 | `periods_total`, `periods_elapsed`, `periods_remaining` | As in `project`; remaining = total − elapsed |
 
 Shares the budget's gating: when `budget.available` is false, so is `burn`.
+
+## `capacity` (exercise 4, this project only)
+
+`period_hours` = weeks per period × hours per week (flat). Per resource in `by_resource[]`:
+`unit` is `fte` for People and `hours` for instruments and other hourly resources (their
+`fte` fields are null); `max_fte` is the ceiling on this project, read for instruments as
+availability (1 = a full working week), null with `max_fte_reason: "NO_AVAILABILITY"` when
+blank; `planned_hours`, `periods_used`, `average_fte` (Excel's Capacity FTE, which hides
+peaks), `peak_*`, and `by_period[]` with `hours`, `fte`, `available_hours`, `utilisation_pct`
+(hours ÷ available; above 1 is over) and `overallocated`. Over-allocation is judged per period,
+never on the average. `by_period[]` at block level sums people hours, people FTE and instrument
+hours. `excluded_lumpsum_resources` lists lumpsum resources, which consume no capacity.
+Cross-project load (the same person on several projects) comes with the portfolio.
