@@ -31,7 +31,8 @@ def test_template_has_no_errors(template_copy):
 
 def test_template_expected_warnings(template_copy):
     r = run(template_copy)
-    assert codes(r, Severity.WARNING) == Counter({"PLAN_BELOW_ENVELOPE": 1, "COMMITMENT_STALE": 1})
+    assert codes(r, Severity.WARNING) == Counter({"PLAN_BELOW_ENVELOPE": 1, "COMMITMENT_STALE": 1,
+                                                  "NO_AVAILABILITY": 1})   # Test Rig
 
 
 def test_template_overview_read_by_label(template_copy):

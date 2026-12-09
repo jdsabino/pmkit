@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 from pmkit.calc.burn import required_burn
+from pmkit.calc.capacity import CapacityResource, compute_capacity
 from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, Resource, \
     compute_budget
 from pmkit.io.findings import Finding, Severity
@@ -210,6 +211,88 @@ def burn_block(project: dict[str, Any], budget: dict[str, Any]) -> dict[str, Any
     }
 
 
+CAPACITY_DEPENDS_ON: dict[str, set[str] | None] = {
+    "Overview": {"Hours per week", "Weeks per period", "Period type", "T1 start date"},
+    "Resources": {"Resource Name", "Type", "Cost Mode", "Max FTE"},
+    "Resource map": {"Alloc ID", "Resource Name"},
+}
+CAPACITY_VALUE_KEYS = ("period_hours", "by_period", "by_resource", "excluded_lumpsum_resources",
+                       "resources_without_availability", "overallocated_resources", "basis")
+
+
+def capacity_block(p: LoadedProject) -> dict[str, Any]:
+    """Exercise 4, per project."""
+    ov = p.validation.overview
+    found = blocking(p.findings, CAPACITY_DEPENDS_ON)
+    if found or ov.get("hours_per_week") is None or ov.get("weeks_per_period") is None:
+        return _blocked("VALIDATION_ERROR", found, CAPACITY_VALUE_KEYS)
+    resources = {}
+    if RESOURCES.table in p.validation.tables:
+        for _, v in p.validation.tables[RESOURCES.table].rows:
+            if v.get("Resource Name"):
+                name = str(v["Resource Name"])
+                resources[name] = CapacityResource(name, v.get("Type"), v.get("Cost Mode"),
+                                                   as_number(v.get("Max FTE")))
+    cap = compute_capacity(p.validation.allocations, resources, ov["hours_per_week"],
+                           ov["weeks_per_period"])
+    cal = p.validation.calendar
+    start = lambda n: cal.start(n).isoformat() if cal else None  # noqa: E731
+    f3 = lambda x: None if x is None else round(x, 3)  # noqa: E731
+
+    def load(pl):
+        return {"period": pl.period, "period_start": start(pl.period),
+                "hours": round(pl.hours, HOURS_DP), "fte": f3(pl.fte),
+                "available_hours": None if pl.available_hours is None else round(pl.available_hours, HOURS_DP),
+                "utilisation_pct": frac(pl.utilisation), "overallocated": pl.over}
+
+    by_resource = []
+    for rc in cap.resources:
+        peak = rc.peak
+        by_resource.append({
+            "resource": rc.resource.name, "type": rc.resource.type,
+            "cost_mode": rc.resource.cost_mode, "unit": rc.unit,
+            "max_fte": rc.resource.max_fte,
+            "max_fte_reason": None if rc.availability_known else "NO_AVAILABILITY",
+            "planned_hours": round(rc.planned_hours, HOURS_DP), "periods_used": rc.periods_used,
+            "average_fte": f3(rc.average_fte),
+            "peak_period": peak.period if peak else None,
+            "peak_hours": round(peak.hours, HOURS_DP) if peak else None,
+            "peak_fte": f3(peak.fte) if peak else None,
+            "peak_utilisation_pct": frac(peak.utilisation) if peak else None,
+            "overallocated": bool(rc.overallocated),
+            "overallocated_periods": [pl.period for pl in rc.overallocated],
+            "by_period": [load(pl) for pl in rc.by_period],
+        })
+    people = cap.people_by_period()
+    instruments = cap.instrument_hours_by_period()
+    periods = sorted(set(people) | set(instruments))
+    return {
+        "available": True, "reason": None, "blocking_findings": [],
+        "period_hours": round(cap.period_hours, HOURS_DP),
+        "by_period": [{"period": n, "period_start": start(n),
+                       "people_hours": round(people.get(n, (0, 0))[0], HOURS_DP),
+                       "people_fte": f3(people.get(n, (0, 0))[1]),
+                       "instrument_hours": round(instruments.get(n, 0.0), HOURS_DP)}
+                      for n in periods],
+        "by_resource": by_resource,
+        "excluded_lumpsum_resources": cap.excluded_lumpsum,
+        "resources_without_availability": [r["resource"] for r in by_resource
+                                           if r["max_fte_reason"]],
+        "overallocated_resources": [r["resource"] for r in by_resource if r["overallocated"]],
+        "basis": {
+            "period_hours": "weeks_per_period x hours_per_week (flat; no holidays or part-time)",
+            "fte": "planned hours in the period / period_hours; People only",
+            "availability": "Max FTE x period_hours. Max FTE is the ceiling on this project; for "
+                            "instruments it is read as availability (1 = a full working week)",
+            "utilisation_pct": "planned hours / available hours; above 1 is over-allocated",
+            "overallocation": "judged per period, never on the average",
+            "average_fte": "Excel's Capacity FTE: planned hours / (periods used x period_hours)",
+            "lumpsum": "Lumpsum resources consume no capacity and are only listed",
+            "scope": "this project only; cross-project load comes with the portfolio",
+        },
+    }
+
+
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None
                      ) -> dict[str, Any]:
     ov = p.validation.overview
@@ -225,4 +308,5 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["validation"] = validation_block(p.findings)
     doc["budget"] = budget_block(p, as_of)
     doc["burn"] = burn_block(doc["project"], doc["budget"])
+    doc["capacity"] = capacity_block(p)
     return doc

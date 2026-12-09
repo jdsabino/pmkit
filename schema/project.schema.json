@@ -12,7 +12,8 @@
     "project",
     "validation",
     "budget",
-    "burn"
+    "burn",
+    "capacity"
   ],
   "properties": {
     "schema_version": {
@@ -57,6 +58,9 @@
     },
     "burn": {
       "$ref": "#/$defs/burn"
+    },
+    "capacity": {
+      "$ref": "#/$defs/capacity"
     }
   },
   "$defs": {
@@ -76,7 +80,8 @@
         "NO_REPORTED_BALANCE",
         "NO_PERIODS",
         "NO_AS_OF",
-        "NO_REMAINING_PERIODS"
+        "NO_REMAINING_PERIODS",
+        "NO_AVAILABILITY"
       ]
     },
     "finding": {
@@ -728,6 +733,295 @@
             "integer",
             "null"
           ]
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "period_load": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period",
+        "period_start",
+        "hours",
+        "fte",
+        "available_hours",
+        "utilisation_pct",
+        "overallocated"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer"
+        },
+        "period_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "hours": {
+          "type": "number"
+        },
+        "fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "utilisation_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overallocated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "capacity_resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "type",
+        "cost_mode",
+        "unit",
+        "max_fte",
+        "max_fte_reason",
+        "planned_hours",
+        "periods_used",
+        "average_fte",
+        "peak_period",
+        "peak_hours",
+        "peak_fte",
+        "peak_utilisation_pct",
+        "overallocated",
+        "overallocated_periods",
+        "by_period"
+      ],
+      "properties": {
+        "resource": {
+          "type": "string"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "enum": [
+            "fte",
+            "hours"
+          ]
+        },
+        "max_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_fte_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reason"
+            }
+          ]
+        },
+        "planned_hours": {
+          "type": "number"
+        },
+        "periods_used": {
+          "type": "integer"
+        },
+        "average_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "peak_period": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "peak_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "peak_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "peak_utilisation_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overallocated": {
+          "type": "boolean"
+        },
+        "overallocated_periods": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "by_period": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/period_load"
+          }
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "period_hours",
+        "by_period",
+        "by_resource",
+        "excluded_lumpsum_resources",
+        "resources_without_availability",
+        "overallocated_resources",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "period_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "by_period": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "period",
+              "period_start",
+              "people_hours",
+              "people_fte",
+              "instrument_hours"
+            ],
+            "properties": {
+              "period": {
+                "type": "integer"
+              },
+              "period_start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "people_hours": {
+                "type": "number"
+              },
+              "people_fte": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "instrument_hours": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "by_resource": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/capacity_resource"
+          }
+        },
+        "excluded_lumpsum_resources": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "resources_without_availability": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "overallocated_resources": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "basis": {
           "type": [
