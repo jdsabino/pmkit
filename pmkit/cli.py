@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from pmkit import SCHEMA_VERSION, __version__
@@ -40,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Analysis date (default: each workbook's Report date)")
     pr.add_argument("--out", type=Path, required=True, help="Folder for <workbook>.json files")
     pr.add_argument("--currency", help="Currency code when Overview has no Currency label")
+    pr.add_argument("--overwrite", action="store_true",
+                    help="Write <workbook>.json and replace it, instead of a new dated file per run")
     sub.add_parser("portfolio", help="Emit the portfolio document (not built yet)")
     return parser
 
@@ -102,12 +104,26 @@ def _cmd_actuals(args) -> int:
     return 0
 
 
+def snapshot_path(folder: Path, stem: str, now: datetime | None = None) -> Path:
+    """<stem>_<YYYY-MM-DD_HHMMSS>.json in local time; never an existing file.
+
+    Each run is kept as a dated snapshot in the same folder, so plans can be compared over time.
+    """
+    stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M%S")
+    target = folder / f"{stem}_{stamp}.json"
+    n = 2
+    while target.exists():
+        target = folder / f"{stem}_{stamp}-{n}.json"
+        n += 1
+    return target
+
+
 def _cmd_project(args) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     worst = 0
     for path in args.workbooks:
         doc = project_document(load_project(path, as_of=args.as_of), args.as_of, args.currency)
-        target = args.out / f"{path.stem}.json"
+        target = (args.out / f"{path.stem}.json") if args.overwrite else snapshot_path(args.out, path.stem)
         target.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
         v, b = doc["validation"], doc["budget"]
         state = "budget ok" if b["available"] else f"budget blocked ({len(b['blocking_findings'])} errors)"

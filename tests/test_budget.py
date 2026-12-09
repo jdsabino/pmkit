@@ -163,6 +163,7 @@ def test_latest_reported_balance_is_used():
 
 
 def test_cli_project_writes_json(template_copy, tmp_path):
-    assert main(["project", str(template_copy), "--out", str(tmp_path), "--currency", "EUR"]) == 0
+    assert main(["project", str(template_copy), "--out", str(tmp_path), "--currency", "EUR",
+                 "--overwrite"]) == 0
     d = json.loads((tmp_path / "template-v3.json").read_text())
     assert d["budget"]["remaining"] == 37425
