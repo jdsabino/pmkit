@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from pmkit.calc.burn import required_burn
 from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, Resource, \
     compute_budget
 from pmkit.io.findings import Finding, Severity
@@ -175,6 +176,40 @@ def budget_block(p: LoadedProject, as_of: date | None) -> dict[str, Any]:
     }
 
 
+BURN_VALUE_KEYS = ("required_linear_per_period", "required_linear_reason",
+                   "required_to_go_per_period", "required_to_go_reason", "periods_total",
+                   "periods_elapsed", "periods_remaining", "basis")
+
+
+def burn_block(project: dict[str, Any], budget: dict[str, Any]) -> dict[str, Any]:
+    """Exercise 2. Depends on exactly the budget's inputs, so it shares its gating."""
+    if not budget["available"]:
+        d = {"available": False, "reason": budget["reason"],
+             "blocking_findings": budget["blocking_findings"]}
+        d.update({k: None for k in BURN_VALUE_KEYS})
+        return d
+    r = required_burn(budget["total_budget"], budget["consumed"], project["periods_total"],
+                      project["periods_elapsed"])
+    return {
+        "available": True, "reason": None, "blocking_findings": [],
+        "required_linear_per_period": money(r.required_linear_per_period),
+        "required_linear_reason": r.required_linear_reason,
+        "required_to_go_per_period": money(r.required_to_go_per_period),
+        "required_to_go_reason": r.required_to_go_reason,
+        "periods_total": project["periods_total"],
+        "periods_elapsed": project["periods_elapsed"],
+        "periods_remaining": r.periods_remaining,
+        "basis": {
+            "period_type": project["period_type"],
+            "required_linear_per_period": "total_budget / periods_total",
+            "required_to_go_per_period": "(total_budget - consumed) / (periods_total - periods_elapsed)",
+            "consumed_statuses": ["Actual", "Committed"],
+            "periods_elapsed": "whole project periods ended on or before as_of",
+            "envelope": "Overview Total budget (not planned cost)",
+        },
+    }
+
+
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None
                      ) -> dict[str, Any]:
     ov = p.validation.overview
@@ -189,4 +224,5 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["project"] = project_block(p, as_of, currency, source)
     doc["validation"] = validation_block(p.findings)
     doc["budget"] = budget_block(p, as_of)
+    doc["burn"] = burn_block(doc["project"], doc["budget"])
     return doc

@@ -76,3 +76,13 @@ else from `--currency` / config (`"config"`), else null with `currency_reason: "
 Lines with no known resource (project-level cost classes, employees missing from Resources)
 are grouped in one distribution row whose `type` and `resource` are null, so the rows always
 add up to the totals.
+
+## `burn` (exercise 2; actual burn is added in a later phase)
+
+| Key | Meaning |
+| --- | --- |
+| `required_linear_per_period` | `total_budget / periods_total`: the constant spend per period that exhausts the envelope over the project |
+| `required_to_go_per_period` | `(total_budget − consumed) / periods_remaining`, consumed = Actual + Committed; negative when already overspent; null with `required_to_go_reason: "NO_REMAINING_PERIODS"` after the last period |
+| `periods_total`, `periods_elapsed`, `periods_remaining` | As in `project`; remaining = total − elapsed |
+
+Shares the budget's gating: when `budget.available` is false, so is `burn`.

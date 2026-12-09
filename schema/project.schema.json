@@ -11,7 +11,8 @@
     "source_file",
     "project",
     "validation",
-    "budget"
+    "budget",
+    "burn"
   ],
   "properties": {
     "schema_version": {
@@ -53,6 +54,9 @@
     },
     "budget": {
       "$ref": "#/$defs/budget"
+    },
+    "burn": {
+      "$ref": "#/$defs/burn"
     }
   },
   "$defs": {
@@ -69,7 +73,10 @@
         "METHOD_REFUSED",
         "MIXED_CURRENCY",
         "NOT_SET",
-        "NO_REPORTED_BALANCE"
+        "NO_REPORTED_BALANCE",
+        "NO_PERIODS",
+        "NO_AS_OF",
+        "NO_REMAINING_PERIODS"
       ]
     },
     "finding": {
@@ -624,6 +631,102 @@
             {
               "$ref": "#/$defs/reason"
             }
+          ]
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "burn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "required_linear_per_period",
+        "required_linear_reason",
+        "required_to_go_per_period",
+        "required_to_go_reason",
+        "periods_total",
+        "periods_elapsed",
+        "periods_remaining",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "required_linear_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_linear_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reason"
+            }
+          ]
+        },
+        "required_to_go_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_to_go_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reason"
+            }
+          ]
+        },
+        "periods_total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "periods_elapsed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "periods_remaining": {
+          "type": [
+            "integer",
+            "null"
           ]
         },
         "basis": {
