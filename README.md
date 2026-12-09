@@ -10,6 +10,7 @@ pytest
 pmkit --version
 pmkit validate path/to/project.xlsx --out out/      # findings, sheet/row/field, JSON
 pmkit actuals path/to/project.xlsx --csv ledger.csv # export + Costs merged, task assignment
+pmkit project path/to/project.xlsx --out out/ --currency EUR  # project JSON (budget so far)
 ```
 
 Actuals: when the workbook has an `Export` table on the `raw-actuals` sheet (the company

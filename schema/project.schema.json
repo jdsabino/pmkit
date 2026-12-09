@@ -8,7 +8,10 @@
     "schema_version",
     "generated_at",
     "as_of",
-    "source_file"
+    "source_file",
+    "project",
+    "validation",
+    "budget"
   ],
   "properties": {
     "schema_version": {
@@ -44,6 +47,12 @@
     },
     "validation": {
       "$ref": "#/$defs/validation"
+    },
+    "project": {
+      "$ref": "#/$defs/project"
+    },
+    "budget": {
+      "$ref": "#/$defs/budget"
     }
   },
   "$defs": {
@@ -58,7 +67,9 @@
         "INSUFFICIENT_HISTORY",
         "NOT_APPLICABLE_LUMPSUM",
         "METHOD_REFUSED",
-        "MIXED_CURRENCY"
+        "MIXED_CURRENCY",
+        "NOT_SET",
+        "NO_REPORTED_BALANCE"
       ]
     },
     "finding": {
@@ -142,6 +153,484 @@
           "items": {
             "$ref": "#/$defs/finding"
           }
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sap_code",
+        "name",
+        "description",
+        "start_date",
+        "end_date",
+        "report_date",
+        "period_type",
+        "t1_start",
+        "hours_per_week",
+        "weeks_per_period",
+        "periods_total",
+        "periods_elapsed",
+        "total_budget",
+        "contingency_pct",
+        "currency",
+        "currency_source",
+        "currency_reason"
+      ],
+      "properties": {
+        "sap_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "report_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "period_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "t1_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "hours_per_week": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weeks_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "periods_total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "periods_elapsed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "total_budget": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "contingency_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency_source": {
+          "enum": [
+            "overview",
+            "config",
+            null
+          ]
+        },
+        "currency_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reason"
+            }
+          ]
+        }
+      }
+    },
+    "distribution_by_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "cost_mode",
+        "planned",
+        "planned_hours",
+        "planned_pct",
+        "actual",
+        "committed",
+        "actual_hours"
+      ],
+      "properties": {
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "planned": {
+          "type": "number"
+        },
+        "planned_hours": {
+          "type": "number"
+        },
+        "planned_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual": {
+          "type": "number"
+        },
+        "committed": {
+          "type": "number"
+        },
+        "actual_hours": {
+          "type": "number"
+        }
+      }
+    },
+    "distribution_by_resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "type",
+        "cost_mode",
+        "planned",
+        "planned_hours",
+        "planned_pct",
+        "actual",
+        "committed",
+        "actual_hours"
+      ],
+      "properties": {
+        "resource": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "planned": {
+          "type": "number"
+        },
+        "planned_hours": {
+          "type": "number"
+        },
+        "planned_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual": {
+          "type": "number"
+        },
+        "committed": {
+          "type": "number"
+        },
+        "actual_hours": {
+          "type": "number"
+        }
+      }
+    },
+    "blocking_finding": {
+      "type": "object",
+      "required": [
+        "code",
+        "sheet",
+        "row",
+        "field"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "sheet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_budget",
+        "budget_log_envelope",
+        "planned",
+        "planned_hours",
+        "contingency",
+        "planned_with_contingency",
+        "headroom",
+        "actual",
+        "committed",
+        "consumed",
+        "remaining",
+        "forecast_rows_total",
+        "available",
+        "reason",
+        "blocking_findings",
+        "actual_by_class",
+        "distribution_by_type",
+        "distribution_by_resource",
+        "reconciliation",
+        "reconciliation_reason",
+        "basis"
+      ],
+      "properties": {
+        "total_budget": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "budget_log_envelope": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "contingency": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_with_contingency": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "headroom": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "committed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "remaining": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "forecast_rows_total": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "actual_by_class": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "distribution_by_type": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/distribution_by_type"
+          }
+        },
+        "distribution_by_resource": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/distribution_by_resource"
+          }
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "as_of",
+                "reported_balance",
+                "ledger_balance_net_of_commitments",
+                "drift_net_of_commitments",
+                "ledger_balance_actuals_only",
+                "drift_actuals_only"
+              ],
+              "properties": {
+                "as_of": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "reported_balance": {
+                  "type": "number"
+                },
+                "ledger_balance_net_of_commitments": {
+                  "type": "number"
+                },
+                "drift_net_of_commitments": {
+                  "type": "number"
+                },
+                "ledger_balance_actuals_only": {
+                  "type": "number"
+                },
+                "drift_actuals_only": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        },
+        "reconciliation_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reason"
+            }
+          ]
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
         }
       }
     }
