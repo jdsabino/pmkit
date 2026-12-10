@@ -175,3 +175,39 @@ across projects), `days_to_event` = Start − as_of.
 `type` (Deliverable / Milestone, or the Event Type), `title`, `status`, `flag`,
 `days_to_date`. Sorted by date, undated items last. The calendar is always available; a
 blocked source is left out and named in `sources_missing`.
+
+# Portfolio document (`schema/portfolio.schema.json`)
+
+`pmkit portfolio <root> --out <dir>` scans the immediate subfolders of `<root>`. In each one it
+takes the single workbook at the top level that contains `tblWBS`. It never looks inside
+subfolders, and it skips folders whose name starts with `_` or `.`. Each run writes a new dated
+folder, `<dir>/<YYYY-MM-DD_HHMMSS>/`, holding `portfolio.json` and `projects/<key>.json` (the
+full project documents). Every project is computed at the same `as_of`, which is `--as-of`, or
+today when it is not given (`as_of_source: "today"`).
+
+| Key | Meaning |
+| --- | --- |
+| `projects[]` | One summary per project. `key` is the Overview SAP code; the folder name is used when the code is missing, and `<code>@<folder>` when two projects share a code (`DUPLICATE_PROJECT`). Each summary has its validation status and counts, budget figures, the to-go burn rate, the four progress measures and CPI, the required people FTE to go next to `team_max_fte`, counts of deliverable flags, the resources over-allocated within that project, and `output_file` |
+| `validation` | Portfolio findings (`project: null`) plus every project's findings, each tagged with `project` |
+| `rollups.budget` | Total budget, planned, actual, committed, consumed and remaining, summed over projects whose budget is available. These are null with `MIXED_CURRENCY` when the projects use different currencies |
+| `rollups.burn` | Sums of the required linear and to-go rates. These are null with `MIXED_PERIOD_TYPE` or `MIXED_CURRENCY` |
+| `capacity.by_resource[]` | One entry per resource across every project: `projects`, `planned_hours`, the peak month, `overallocated_months`, and `by_month[]`. Each month has `hours`, `by_project`, `fte` (People only), `available_fte`, `available_hours`, `utilisation_pct` and `overallocated` |
+| `calendar[]` | Every project's calendar entries on one timeline, sorted by date, then by project |
+
+Cross-project capacity is computed per calendar month. Each project's planned periods are
+spread over months in proportion to the days they share, so projects with different period
+types still add up. `month_hours` comes from `--month-hours`, otherwise from the monthly
+projects' own weeks per period × hours per week, otherwise 160. Availability comes from the
+shared resources file (`<root>/resources.xlsx`, or `--resources`). That file holds a table
+`tblGlobalResources` with the columns Resource Name, Type, Available FTE, From, To and Notes.
+Available FTE is the total across all projects; for an instrument, it is the share of working
+time the instrument can be used. A resource can have several rows with From/To dates when its
+availability changes over time, and the value on the 15th of each month is the one used. A
+resource that is not in the file shows `availability_reason: "NOT_IN_GLOBAL_FILE"` and is never
+flagged as over-allocated.
+
+Portfolio finding codes:
+
+- `ROOT_NOT_FOUND`, `AMBIGUOUS_PROJECT_WORKBOOK`, `DUPLICATE_PROJECT`, `AVAILABILITY_OVERLAP` (errors)
+- `NO_SAP_CODE`, `GLOBAL_RESOURCES_MISSING`, `GLOBAL_RESOURCE_UNKNOWN`, `RESOURCE_TYPE_MISMATCH` (warnings)
+- `NO_PROJECT_WORKBOOK` (info)
