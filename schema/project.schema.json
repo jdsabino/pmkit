@@ -15,7 +15,10 @@
     "burn",
     "capacity",
     "progress",
-    "required_capacity"
+    "required_capacity",
+    "deliverables",
+    "events",
+    "calendar"
   ],
   "properties": {
     "schema_version": {
@@ -69,6 +72,15 @@
     },
     "required_capacity": {
       "$ref": "#/$defs/required_capacity"
+    },
+    "deliverables": {
+      "$ref": "#/$defs/deliverables"
+    },
+    "events": {
+      "$ref": "#/$defs/events"
+    },
+    "calendar": {
+      "$ref": "#/$defs/calendar"
     }
   },
   "$defs": {
@@ -1567,6 +1579,470 @@
             "object",
             "null"
           ]
+        }
+      }
+    },
+    "deliverable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "row",
+        "code",
+        "name",
+        "kind",
+        "nature",
+        "task_id",
+        "baseline_date",
+        "forecast_date",
+        "actual_date",
+        "due_date",
+        "variance_days",
+        "status",
+        "pct_complete",
+        "days_to_due",
+        "flag",
+        "responsible"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "row": {
+          "type": "integer"
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nature": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "task_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "baseline_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "forecast_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "actual_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "due_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "variance_days": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pct_complete": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "days_to_due": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "flag": {
+          "enum": [
+            "DONE",
+            "CANCELLED",
+            "OVERDUE",
+            "DUE SOON",
+            "OK",
+            "NO DATE",
+            null
+          ]
+        },
+        "responsible": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "row",
+        "project",
+        "start_date",
+        "end_date",
+        "type",
+        "title",
+        "location",
+        "mode",
+        "owner",
+        "linked_deliverable",
+        "status",
+        "days_to_event"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "row": {
+          "type": "integer"
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "linked_deliverable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "days_to_event": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "calendar_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "project",
+        "id",
+        "date",
+        "end_date",
+        "type",
+        "title",
+        "status",
+        "flag",
+        "days_to_date"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "deliverable",
+            "event"
+          ]
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flag": {
+          "enum": [
+            "DONE",
+            "CANCELLED",
+            "OVERDUE",
+            "DUE SOON",
+            "OK",
+            "NO DATE",
+            null
+          ]
+        },
+        "days_to_date": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "deliverables": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "items",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "items": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/deliverable"
+          }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "items",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "items": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "calendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "items",
+        "basis",
+        "sources_missing"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "items": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/calendar_entry"
+          }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "sources_missing": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "deliverables",
+              "events"
+            ]
+          }
         }
       }
     }

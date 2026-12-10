@@ -154,3 +154,24 @@ Required hours = envelope ÷ blended rate, split between people and other hourly
 the plan's hour mix; required people FTE = required people hours ÷ (periods × period hours).
 Compare `required_people_fte` with `team_max_fte`. Blocked when either `budget` or `capacity`
 is blocked.
+
+## `deliverables`, `events`, `calendar`
+
+Excel's Due Date, Variance, Days to Due, Flag and Days to Event are recomputed against
+`as_of` (brief 6.3); the cached Excel values are not read.
+
+`deliverables.items[]`: `due_date` = Forecast if set, else Baseline (Baseline is contractual
+and never moves); `variance_days` = Actual − Baseline, else Forecast − Baseline (positive is
+late; null without a baseline); `days_to_due` = due − as_of; `flag` is `DONE` (Actual Date
+set), `CANCELLED` (Status Cancelled, pmkit's addition; Excel shows OVERDUE), `NO DATE`,
+`OVERDUE`, `DUE SOON` (within `--due-soon-days`, default 30) or `OK`. `pct_complete` is
+informational; WBS % Complete drives progress.
+
+`events.items[]`: the event fields, `project` = Overview SAP code (the key for merging events
+across projects), `days_to_event` = Start − as_of.
+
+`calendar.items[]`: deliverables and events on one timeline: `source`, `project`, `id`, `date`
+(a deliverable's Actual Date when done, else its due date; an event's Start Date), `end_date`,
+`type` (Deliverable / Milestone, or the Event Type), `title`, `status`, `flag`,
+`days_to_date`. Sorted by date, undated items last. The calendar is always available; a
+blocked source is left out and named in `sources_missing`.

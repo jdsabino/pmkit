@@ -10,6 +10,8 @@ from datetime import date
 from typing import Any
 
 from pmkit.calc.burn import required_burn
+from pmkit.calc.calendar import DeliverableInput, EventInput, calendar, days_to, due_date, \
+    flag, variance_days
 from pmkit.calc.capacity import CapacityResource, compute_capacity
 from pmkit.calc.required_capacity import RequiredSlice, required_capacity
 from pmkit.calc.progress import TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, \
@@ -19,7 +21,7 @@ from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, R
 from pmkit.io.findings import Finding, Severity
 from pmkit.io.loader import LoadedProject
 from pmkit.io.workbook import as_date, as_number
-from pmkit.model.schema import BUDGET_LOG, RESOURCES, WBS
+from pmkit.model.schema import BUDGET_LOG, DELIVERABLES, EVENTS, RESOURCES, WBS
 from pmkit.report.emit import header, validation_block
 
 MONEY_DP, PCT_DP, HOURS_DP = 2, 6, 2
@@ -495,8 +497,126 @@ def required_capacity_block(p: LoadedProject, project: dict[str, Any], budget: d
     }
 
 
+DELIVERABLES_DEPENDS_ON: dict[str, set[str] | None] = {
+    "Deliverables": {"Kind", "Baseline Date", "Forecast Date", "Actual Date", "Status",
+                     "% Complete"},
+}
+EVENTS_DEPENDS_ON: dict[str, set[str] | None] = {
+    "Events": {"Event ID", "Start Date", "End Date", "Event Type", "Status"},
+}
+LIST_KEYS = ("items", "basis")
+
+
+def _s(v: Any) -> str | None:
+    return None if v is None or v == "" else str(v)
+
+
+def _iso(d: date | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def deliverable_inputs(p: LoadedProject) -> list[DeliverableInput]:
+    t = p.validation.tables.get(DELIVERABLES.table)
+    out = []
+    for row, v in (t.rows if t else []):
+        if v.get("Deliverable ID"):
+            out.append(DeliverableInput(
+                str(v["Deliverable ID"]), row, _s(v.get("Code")), _s(v.get("Name")),
+                _s(v.get("Kind")), _s(v.get("Nature")), _s(v.get("Task ID")),
+                as_date(v.get("Baseline Date")), as_date(v.get("Forecast Date")),
+                as_date(v.get("Actual Date")), _s(v.get("Status")), as_number(v.get("% Complete")),
+                _s(v.get("Responsible"))))
+    return out
+
+
+def event_inputs(p: LoadedProject) -> list[EventInput]:
+    t = p.validation.tables.get(EVENTS.table)
+    out = []
+    for row, v in (t.rows if t else []):
+        if v.get("Event ID"):
+            out.append(EventInput(
+                str(v["Event ID"]), row, as_date(v.get("Start Date")), as_date(v.get("End Date")),
+                _s(v.get("Event Type")), _s(v.get("Title")), _s(v.get("Location")),
+                _s(v.get("Mode")), _s(v.get("Owner")), _s(v.get("Linked Deliverable")),
+                _s(v.get("Status"))))
+    return out
+
+
+def deliverables_block(p: LoadedProject, as_of: date | None, due_soon_days: int = 30
+                       ) -> dict[str, Any]:
+    found = blocking(p.findings, DELIVERABLES_DEPENDS_ON)
+    if found:
+        return _blocked("VALIDATION_ERROR", found, LIST_KEYS)
+    items = []
+    for d in deliverable_inputs(p):
+        items.append({
+            "id": d.id, "row": d.row, "code": d.code, "name": d.name, "kind": d.kind,
+            "nature": d.nature, "task_id": d.task_id,
+            "baseline_date": _iso(d.baseline), "forecast_date": _iso(d.forecast),
+            "actual_date": _iso(d.actual), "due_date": _iso(due_date(d)),
+            "variance_days": variance_days(d), "status": d.status, "pct_complete": frac(d.pct),
+            "days_to_due": days_to(due_date(d), as_of),
+            "flag": flag(d, as_of, due_soon_days), "responsible": d.responsible,
+        })
+    return {
+        "available": True, "reason": None, "blocking_findings": [], "items": items,
+        "basis": {
+            "as_of": _iso(as_of), "due_soon_days": due_soon_days,
+            "due_date": "Forecast Date if set, else Baseline Date (Baseline is contractual)",
+            "variance_days": "Actual - Baseline, else Forecast - Baseline; positive is late",
+            "flag": "DONE if Actual Date is set; CANCELLED if Status is Cancelled; NO DATE "
+                    "without a due date; OVERDUE before as_of; DUE SOON within due_soon_days; "
+                    "else OK. Recomputed against as_of, not Excel's cached Report date. "
+                    "CANCELLED is pmkit's addition; Excel would show OVERDUE",
+            "pct_complete": "informational; WBS % Complete drives progress",
+        },
+    }
+
+
+def events_block(p: LoadedProject, as_of: date | None) -> dict[str, Any]:
+    found = blocking(p.findings, EVENTS_DEPENDS_ON)
+    if found:
+        return _blocked("VALIDATION_ERROR", found, LIST_KEYS)
+    sap = p.validation.overview.get("sap_code")
+    items = [{
+        "id": e.id, "row": e.row, "project": sap, "start_date": _iso(e.start),
+        "end_date": _iso(e.end), "type": e.type, "title": e.title, "location": e.location,
+        "mode": e.mode, "owner": e.owner, "linked_deliverable": e.linked_deliverable,
+        "status": e.status, "days_to_event": days_to(e.start, as_of),
+    } for e in event_inputs(p)]
+    return {
+        "available": True, "reason": None, "blocking_findings": [], "items": items,
+        "basis": {"as_of": _iso(as_of),
+                  "project": "Overview SAP code (the key for merging events across projects)",
+                  "days_to_event": "Start Date - as_of"},
+    }
+
+
+def calendar_block(p: LoadedProject, deliverables: dict[str, Any], events: dict[str, Any],
+                   as_of: date | None, due_soon_days: int = 30) -> dict[str, Any]:
+    """Deliverables and events on one timeline. A blocked source is left out and named."""
+    dels = deliverable_inputs(p) if deliverables["available"] else []
+    evs = event_inputs(p) if events["available"] else []
+    sap = p.validation.overview.get("sap_code")
+    items = [{
+        "source": c.source, "project": sap, "id": c.id, "date": _iso(c.date),
+        "end_date": _iso(c.end_date), "type": c.type, "title": c.title, "status": c.status,
+        "flag": c.flag, "days_to_date": days_to(c.date, as_of),
+    } for c in calendar(dels, evs, as_of, due_soon_days)]
+    missing = [n for n, b in (("deliverables", deliverables), ("events", events))
+               if not b["available"]]
+    return {
+        "available": True, "reason": None, "blocking_findings": [], "items": items,
+        "sources_missing": missing,
+        "basis": {"as_of": _iso(as_of),
+                  "date": "deliverables: Actual Date if done, else due date; events: Start Date",
+                  "order": "by date; undated items last, in sheet order",
+                  "sources_missing": "blocks left out because they are unavailable"},
+    }
+
+
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
-                     blank_pct: str = "exclude") -> dict[str, Any]:
+                     blank_pct: str = "exclude", due_soon_days: int = 30) -> dict[str, Any]:
     ov = p.validation.overview
     as_of = as_of_cli or ov.get("report_date")
     if ov.get("currency"):
@@ -516,4 +636,7 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["progress"] = progress
     doc["required_capacity"] = required_capacity_block(p, doc["project"], doc["budget"],
                                                        doc["capacity"], as_of)
+    doc["deliverables"] = deliverables_block(p, as_of, due_soon_days)
+    doc["events"] = events_block(p, as_of)
+    doc["calendar"] = calendar_block(p, doc["deliverables"], doc["events"], as_of, due_soon_days)
     return doc
