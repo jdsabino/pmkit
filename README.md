@@ -40,3 +40,7 @@ schedule progress; pass `--blank-pct zero` to count it as 0% instead.
 Required capacity (exercise 3) works backwards from the budget: the hours and people FTE
 needed to spend it at the plan's blended rate, for the whole project and for what is left,
 next to the team's total Max FTE.
+
+Deliverables and events are reported with their flags recomputed against the as-of date, and
+merged into one calendar sorted by date. A cancelled deliverable is flagged CANCELLED rather
+than OVERDUE. `--due-soon-days` changes the DUE SOON window (default 30).

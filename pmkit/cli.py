@@ -42,6 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--currency", help="Currency code when Overview has no Currency label")
     pr.add_argument("--blank-pct", choices=("exclude", "zero"), default="exclude",
                     help="A blank %% Complete: exclude the task (default) or count it as 0%%")
+    pr.add_argument("--due-soon-days", type=int, default=30,
+                    help="Deliverables due within this many days are DUE SOON (default 30)")
     pr.add_argument("--overwrite", action="store_true",
                     help="Write <workbook>.json and replace it, instead of a new dated file per run")
     sub.add_parser("portfolio", help="Emit the portfolio document (not built yet)")
@@ -125,7 +127,7 @@ def _cmd_project(args) -> int:
     worst = 0
     for path in args.workbooks:
         doc = project_document(load_project(path, as_of=args.as_of), args.as_of, args.currency,
-                               args.blank_pct)
+                               args.blank_pct, args.due_soon_days)
         target = (args.out / f"{path.stem}.json") if args.overwrite else snapshot_path(args.out, path.stem)
         target.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
         v, b = doc["validation"], doc["budget"]
