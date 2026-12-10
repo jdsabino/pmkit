@@ -1,0 +1,163 @@
+{
+  "schema_version": "0.1",
+  "generated_at": "2026-12-10T15:57:31Z",
+  "as_of": "2026-06-30",
+  "as_of_source": "report_date",
+  "source_file": "project-control-template-v3-errors.xlsx",
+  "source_sha256": "2af3b267707e3335ff9cc0f22f476bcb2122f473e669f3a08174475bb055dc7d",
+  "pmkit_version": "0.6.0",
+  "validation": {
+    "status": "errors",
+    "counts": {
+      "error": 9,
+      "warning": 5,
+      "info": 2
+    },
+    "findings": [
+      {
+        "severity": "error",
+        "code": "UNKNOWN_RESOURCE",
+        "sheet": "Costs",
+        "row": 3,
+        "field": "Resource Name",
+        "value": "Bruno Costa",
+        "message": "Bruno Costa is not in Resources."
+      },
+      {
+        "severity": "error",
+        "code": "UNKNOWN_RESOURCE",
+        "sheet": "Costs",
+        "row": 5,
+        "field": "Resource Name",
+        "value": "Acme Ltd",
+        "message": "Acme Ltd is not in Resources."
+      },
+      {
+        "severity": "error",
+        "code": "ORPHAN_TASK_ID",
+        "sheet": "Deliverables",
+        "row": 4,
+        "field": "Task ID",
+        "value": "XXX.XXX-tsk-2",
+        "message": "Deliverable DEL-002 points to a task that is not in WBS."
+      },
+      {
+        "severity": "error",
+        "code": "ORPHAN_TASK_ID",
+        "sheet": "Deliverables",
+        "row": 5,
+        "field": "Task ID",
+        "value": "XXX.XXX-tsk-2",
+        "message": "Deliverable DEL-003 points to a task that is not in WBS."
+      },
+      {
+        "severity": "error",
+        "code": "UNKNOWN_RESOURCE",
+        "sheet": "Resource map",
+        "row": 3,
+        "field": "Resource Name",
+        "value": "Bruno Costa",
+        "message": "Bruno Costa is not in Resources."
+      },
+      {
+        "severity": "error",
+        "code": "ORPHAN_TASK_ID",
+        "sheet": "Resource map",
+        "row": 5,
+        "field": "Task ID",
+        "value": "XXX.XXX-tsk-2",
+        "message": "Allocation ALC-004 points to a task that is not in WBS."
+      },
+      {
+        "severity": "error",
+        "code": "UNKNOWN_RESOURCE",
+        "sheet": "Resource map",
+        "row": 5,
+        "field": "Resource Name",
+        "value": "Acme Ltd",
+        "message": "Acme Ltd is not in Resources."
+      },
+      {
+        "severity": "error",
+        "code": "MISSING_VALUE",
+        "sheet": "Resources",
+        "row": 3,
+        "field": "Resource Name",
+        "value": null,
+        "message": "Resource Name is required."
+      },
+      {
+        "severity": "error",
+        "code": "MISSING_VALUE",
+        "sheet": "Resources",
+        "row": 5,
+        "field": "Resource Name",
+        "value": null,
+        "message": "Resource Name is required."
+      },
+      {
+        "severity": "warning",
+        "code": "ROW_WITHOUT_ID",
+        "sheet": "Costs",
+        "row": 4,
+        "field": "Cost ID",
+        "value": null,
+        "message": "Row has data in Date, Task ID, Resource Name but no Cost ID; ignored."
+      },
+      {
+        "severity": "warning",
+        "code": "COMMITMENT_STALE",
+        "sheet": "Costs",
+        "row": 5,
+        "field": "Reference",
+        "value": "PO-2026-18",
+        "message": "Commitment PO-2026-18 (15,000.00) has been open since 2026-03-15. If it has been invoiced, add a Committed row with the same Reference and -15,000.00 so it is not counted twice."
+      },
+      {
+        "severity": "warning",
+        "code": "PLAN_BELOW_ENVELOPE",
+        "sheet": "Overview",
+        "row": null,
+        "field": "Total budget",
+        "value": 60000.0,
+        "message": "Only 7,200.00 of the 60,000.00 budget is planned (12.0%). Budget progress and Value progress then use very different denominators."
+      },
+      {
+        "severity": "warning",
+        "code": "ROW_WITHOUT_ID",
+        "sheet": "Resource map",
+        "row": 4,
+        "field": "Alloc ID",
+        "value": null,
+        "message": "Row has data in Resource Name, Task ID but no Alloc ID; ignored."
+      },
+      {
+        "severity": "warning",
+        "code": "ROW_WITHOUT_ID",
+        "sheet": "WBS",
+        "row": 3,
+        "field": "Task ID",
+        "value": null,
+        "message": "Row has data in WBS Code, Task, End Date but no Task ID; ignored."
+      },
+      {
+        "severity": "info",
+        "code": "OPENPYXL_NOTICE",
+        "sheet": null,
+        "row": null,
+        "field": null,
+        "value": "Data Validation extension is not supported and will be removed",
+        "message": "openpyxl: Data Validation extension is not supported and will be removed. pmkit never saves the workbook, so nothing is lost."
+      },
+      {
+        "severity": "info",
+        "code": "COLUMN_ABSENT",
+        "sheet": "Costs",
+        "row": null,
+        "field": "Cost Class",
+        "value": null,
+        "message": "Optional column 'Cost Class' is not in tblCosts; pmkit derives it."
+      }
+    ]
+  }
+}

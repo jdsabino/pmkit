@@ -1,0 +1,480 @@
+{
+  "schema_version": "0.1",
+  "generated_at": "2026-12-10T15:53:22Z",
+  "as_of": "2026-06-30",
+  "as_of_source": "report_date",
+  "source_file": "project-control-template-v3.xlsx",
+  "source_sha256": "40a9628f578d4c654cd0fc9a5a0a5e0c8b694c6c6c5b6d5b1a1d9bc7e5cfd34b",
+  "pmkit_version": "0.6.0",
+  "project": {
+    "sap_code": "XXX.XXX",
+    "name": "Example Project",
+    "description": "Replace with the real description",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "report_date": "2026-06-30",
+    "period_type": "Month",
+    "t1_start": "2026-01-01",
+    "hours_per_week": 40.0,
+    "weeks_per_period": 4.0,
+    "periods_total": 12,
+    "periods_elapsed": 6,
+    "total_budget": 60000.0,
+    "contingency_pct": 0.1,
+    "currency": null,
+    "currency_source": null,
+    "currency_reason": "NOT_SET"
+  },
+  "validation": {
+    "status": "warnings",
+    "counts": {
+      "error": 0,
+      "warning": 3,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "warning",
+        "code": "COMMITMENT_STALE",
+        "sheet": "Costs",
+        "row": 5,
+        "field": "Reference",
+        "value": "PO-2026-18",
+        "message": "Commitment PO-2026-18 (15,000.00) has been open since 2026-03-15. If it has been invoiced, add a Committed row with the same Reference and -15,000.00 so it is not counted twice."
+      },
+      {
+        "severity": "warning",
+        "code": "PLAN_BELOW_ENVELOPE",
+        "sheet": "Overview",
+        "row": null,
+        "field": "Total budget",
+        "value": 60000.0,
+        "message": "Only 30,000.00 of the 60,000.00 budget is planned (50.0%). Budget progress and Value progress then use very different denominators."
+      },
+      {
+        "severity": "warning",
+        "code": "NO_AVAILABILITY",
+        "sheet": "Resources",
+        "row": 4,
+        "field": "Max FTE",
+        "value": null,
+        "message": "Test Rig has planned hours but no Max FTE, so its over-allocation cannot be checked. For instruments, Max FTE is their availability (1 = a full week)."
+      },
+      {
+        "severity": "info",
+        "code": "COLUMN_ABSENT",
+        "sheet": "Costs",
+        "row": null,
+        "field": "Cost Class",
+        "value": null,
+        "message": "Optional column 'Cost Class' is not in tblCosts; pmkit derives it."
+      }
+    ]
+  },
+  "budget": {
+    "available": true,
+    "reason": null,
+    "blocking_findings": [],
+    "total_budget": 60000.0,
+    "budget_log_envelope": 60000.0,
+    "planned": 30000.0,
+    "planned_hours": 340.0,
+    "contingency": 3000.0,
+    "planned_with_contingency": 33000.0,
+    "headroom": 27000.0,
+    "actual": 7575.0,
+    "committed": 15000.0,
+    "consumed": 22575.0,
+    "remaining": 37425.0,
+    "forecast_rows_total": 0.0,
+    "actual_by_class": {
+      "Hours": 7575.0
+    },
+    "distribution_by_type": [
+      {
+        "type": "Subcontracting",
+        "cost_mode": "Lumpsum",
+        "planned": 15000.0,
+        "planned_hours": 0.0,
+        "planned_pct": 0.5,
+        "actual": 0.0,
+        "committed": 15000.0,
+        "actual_hours": 0.0
+      },
+      {
+        "type": "People",
+        "cost_mode": "Hourly",
+        "planned": 12000.0,
+        "planned_hours": 240.0,
+        "planned_pct": 0.4,
+        "actual": 7575.0,
+        "committed": 0.0,
+        "actual_hours": 155.0
+      },
+      {
+        "type": "Equipment",
+        "cost_mode": "Hourly",
+        "planned": 3000.0,
+        "planned_hours": 100.0,
+        "planned_pct": 0.1,
+        "actual": 0.0,
+        "committed": 0.0,
+        "actual_hours": 0.0
+      }
+    ],
+    "distribution_by_resource": [
+      {
+        "resource": "Acme Ltd",
+        "type": "Subcontracting",
+        "cost_mode": "Lumpsum",
+        "planned": 15000.0,
+        "planned_hours": 0.0,
+        "planned_pct": 0.5,
+        "actual": 0.0,
+        "committed": 15000.0,
+        "actual_hours": 0.0
+      },
+      {
+        "resource": "Ana Silva",
+        "type": "People",
+        "cost_mode": "Hourly",
+        "planned": 7200.0,
+        "planned_hours": 160.0,
+        "planned_pct": 0.24,
+        "actual": 5175.0,
+        "committed": 0.0,
+        "actual_hours": 115.0
+      },
+      {
+        "resource": "Bruno Costa",
+        "type": "People",
+        "cost_mode": "Hourly",
+        "planned": 4800.0,
+        "planned_hours": 80.0,
+        "planned_pct": 0.16,
+        "actual": 2400.0,
+        "committed": 0.0,
+        "actual_hours": 40.0
+      },
+      {
+        "resource": "Test Rig",
+        "type": "Equipment",
+        "cost_mode": "Hourly",
+        "planned": 3000.0,
+        "planned_hours": 100.0,
+        "planned_pct": 0.1,
+        "actual": 0.0,
+        "committed": 0.0,
+        "actual_hours": 0.0
+      }
+    ],
+    "reconciliation": {
+      "as_of": "2026-06-30",
+      "reported_balance": 31200.0,
+      "ledger_balance_net_of_commitments": 37425.0,
+      "drift_net_of_commitments": -6225.0,
+      "ledger_balance_actuals_only": 52425.0,
+      "drift_actuals_only": -21225.0
+    },
+    "reconciliation_reason": null,
+    "basis": {
+      "as_of": "2026-06-30",
+      "envelope_source": "Overview Total budget",
+      "planned_source": "Resource map T columns x Resources rates (lumpsum T cells are currency)",
+      "statuses": {
+        "actual": [
+          "Actual"
+        ],
+        "committed": [
+          "Committed"
+        ],
+        "consumed": [
+          "Actual",
+          "Committed"
+        ],
+        "forecast_rows_total": [
+          "Forecast"
+        ]
+      },
+      "remaining": "total_budget - consumed",
+      "headroom": "total_budget - planned - contingency",
+      "lines_after_as_of_excluded": 0,
+      "no_resource_row": "Actual and committed lines without a known resource (project-level classes, unknown employees) are grouped in the row whose resource and type are null.",
+      "reconciliation": "Latest Reported Balance on or before as_of, against the ledger up to that entry's date, with and without commitments."
+    }
+  },
+  "burn": {
+    "available": true,
+    "reason": null,
+    "blocking_findings": [],
+    "required_linear_per_period": 5000.0,
+    "required_linear_reason": null,
+    "required_to_go_per_period": 6237.5,
+    "required_to_go_reason": null,
+    "periods_total": 12,
+    "periods_elapsed": 6,
+    "periods_remaining": 6,
+    "basis": {
+      "period_type": "Month",
+      "required_linear_per_period": "total_budget / periods_total",
+      "required_to_go_per_period": "(total_budget - consumed) / (periods_total - periods_elapsed)",
+      "consumed_statuses": [
+        "Actual",
+        "Committed"
+      ],
+      "periods_elapsed": "whole project periods ended on or before as_of",
+      "envelope": "Overview Total budget (not planned cost)"
+    }
+  },
+  "capacity": {
+    "available": true,
+    "reason": null,
+    "blocking_findings": [],
+    "period_hours": 160.0,
+    "by_period": [
+      {
+        "period": 1,
+        "period_start": "2026-01-01",
+        "people_hours": 100.0,
+        "people_fte": 0.625,
+        "instrument_hours": 0.0
+      },
+      {
+        "period": 2,
+        "period_start": "2026-02-01",
+        "people_hours": 100.0,
+        "people_fte": 0.625,
+        "instrument_hours": 50.0
+      },
+      {
+        "period": 3,
+        "period_start": "2026-03-01",
+        "people_hours": 40.0,
+        "people_fte": 0.25,
+        "instrument_hours": 50.0
+      }
+    ],
+    "by_resource": [
+      {
+        "resource": "Ana Silva",
+        "type": "People",
+        "cost_mode": "Hourly",
+        "unit": "fte",
+        "max_fte": 1.0,
+        "max_fte_reason": null,
+        "planned_hours": 160.0,
+        "periods_used": 3,
+        "average_fte": 0.333,
+        "peak_period": 1,
+        "peak_hours": 60.0,
+        "peak_fte": 0.375,
+        "peak_utilisation_pct": 0.375,
+        "overallocated": false,
+        "overallocated_periods": [],
+        "by_period": [
+          {
+            "period": 1,
+            "period_start": "2026-01-01",
+            "hours": 60.0,
+            "fte": 0.375,
+            "available_hours": 160.0,
+            "utilisation_pct": 0.375,
+            "overallocated": false
+          },
+          {
+            "period": 2,
+            "period_start": "2026-02-01",
+            "hours": 60.0,
+            "fte": 0.375,
+            "available_hours": 160.0,
+            "utilisation_pct": 0.375,
+            "overallocated": false
+          },
+          {
+            "period": 3,
+            "period_start": "2026-03-01",
+            "hours": 40.0,
+            "fte": 0.25,
+            "available_hours": 160.0,
+            "utilisation_pct": 0.25,
+            "overallocated": false
+          }
+        ]
+      },
+      {
+        "resource": "Bruno Costa",
+        "type": "People",
+        "cost_mode": "Hourly",
+        "unit": "fte",
+        "max_fte": 0.5,
+        "max_fte_reason": null,
+        "planned_hours": 80.0,
+        "periods_used": 2,
+        "average_fte": 0.25,
+        "peak_period": 1,
+        "peak_hours": 40.0,
+        "peak_fte": 0.25,
+        "peak_utilisation_pct": 0.5,
+        "overallocated": false,
+        "overallocated_periods": [],
+        "by_period": [
+          {
+            "period": 1,
+            "period_start": "2026-01-01",
+            "hours": 40.0,
+            "fte": 0.25,
+            "available_hours": 80.0,
+            "utilisation_pct": 0.5,
+            "overallocated": false
+          },
+          {
+            "period": 2,
+            "period_start": "2026-02-01",
+            "hours": 40.0,
+            "fte": 0.25,
+            "available_hours": 80.0,
+            "utilisation_pct": 0.5,
+            "overallocated": false
+          }
+        ]
+      },
+      {
+        "resource": "Test Rig",
+        "type": "Equipment",
+        "cost_mode": "Hourly",
+        "unit": "hours",
+        "max_fte": null,
+        "max_fte_reason": "NO_AVAILABILITY",
+        "planned_hours": 100.0,
+        "periods_used": 2,
+        "average_fte": null,
+        "peak_period": 2,
+        "peak_hours": 50.0,
+        "peak_fte": null,
+        "peak_utilisation_pct": null,
+        "overallocated": false,
+        "overallocated_periods": [],
+        "by_period": [
+          {
+            "period": 2,
+            "period_start": "2026-02-01",
+            "hours": 50.0,
+            "fte": null,
+            "available_hours": null,
+            "utilisation_pct": null,
+            "overallocated": false
+          },
+          {
+            "period": 3,
+            "period_start": "2026-03-01",
+            "hours": 50.0,
+            "fte": null,
+            "available_hours": null,
+            "utilisation_pct": null,
+            "overallocated": false
+          }
+        ]
+      }
+    ],
+    "excluded_lumpsum_resources": [
+      "Acme Ltd"
+    ],
+    "resources_without_availability": [
+      "Test Rig"
+    ],
+    "overallocated_resources": [],
+    "basis": {
+      "period_hours": "weeks_per_period x hours_per_week (flat; no holidays or part-time)",
+      "fte": "planned hours in the period / period_hours; People only",
+      "availability": "Max FTE x period_hours. Max FTE is the ceiling on this project; for instruments it is read as availability (1 = a full working week)",
+      "utilisation_pct": "planned hours / available hours; above 1 is over-allocated",
+      "overallocation": "judged per period, never on the average",
+      "average_fte": "Excel's Capacity FTE: planned hours / (periods used x period_hours)",
+      "lumpsum": "Lumpsum resources consume no capacity and are only listed",
+      "scope": "this project only; cross-project load comes with the portfolio"
+    }
+  },
+  "progress": {
+    "available": true,
+    "reason": null,
+    "blocking_findings": [],
+    "weighting": "cost",
+    "blank_pct": "exclude",
+    "budget_progress": 0.37625,
+    "value_progress": 0.47,
+    "effort_progress": 0.455882,
+    "effort_progress_people": 0.645833,
+    "schedule_progress": 0.45625,
+    "unweighted_mean_pct": 0.525,
+    "cpi": 1.8614,
+    "cpi_tasks_only": 1.8614,
+    "earned_value": 14100.0,
+    "actual_cost": 7575.0,
+    "actual_cost_on_tasks": 7575.0,
+    "consumed": 22575.0,
+    "planned_hours": 340.0,
+    "actual_hours": 155.0,
+    "planned_hours_people": 240.0,
+    "actual_hours_people": 155.0,
+    "excluded_tasks": [],
+    "tasks": [
+      {
+        "task_id": "XXX.XXX-tsk-1",
+        "wbs_code": "1.1",
+        "name": "Design",
+        "row": 2,
+        "start_date": "2026-01-01",
+        "end_date": "2026-03-31",
+        "duration_days": 90,
+        "pct_complete": 0.8,
+        "pct_reason": null,
+        "planned_cost": 12000.0,
+        "planned_hours": 240.0,
+        "earned_value": 9600.0,
+        "actual_cost": 7575.0,
+        "committed": 0.0,
+        "actual_hours": 155.0,
+        "effort_progress": 0.645833,
+        "cpi": 1.2673,
+        "cpi_reason": null
+      },
+      {
+        "task_id": "XXX.XXX-tsk-2",
+        "wbs_code": "1.2",
+        "name": "Build & test",
+        "row": 3,
+        "start_date": "2026-02-01",
+        "end_date": "2026-06-30",
+        "duration_days": 150,
+        "pct_complete": 0.25,
+        "pct_reason": null,
+        "planned_cost": 18000.0,
+        "planned_hours": 100.0,
+        "earned_value": 4500.0,
+        "actual_cost": 0.0,
+        "committed": 15000.0,
+        "actual_hours": 0.0,
+        "effort_progress": 0.0,
+        "cpi": null,
+        "cpi_reason": "NO_ACTUAL_COST"
+      }
+    ],
+    "basis": {
+      "as_of": "2026-06-30",
+      "independent_inputs": "Only two: the Costs ledger (budget, effort) and the human % Complete in WBS (value, schedule). Value and schedule share an input; their agreement is not corroboration. The informative comparisons are value vs budget and value vs effort.",
+      "budget_progress": "(Actual + Committed, all lines) / Overview Total budget",
+      "value_progress": "sum(pct x planned_cost) / sum(planned_cost), over assessed tasks",
+      "effort_progress": "Actual hours, every hourly resource (people and equipment) / planned hours from the Resource map; effort_progress_people counts People resources only",
+      "schedule_progress": "sum(duration x pct) / sum(duration); duration is End - Start + 1 calendar days (inclusive; the workbook omits the + 1)",
+      "unweighted_mean_pct": "plain mean of % Complete, shown only to compare; not a measure",
+      "cpi": "earned_value / every Actual line (project-level classes included); null when actual cost is 0",
+      "cpi_tasks_only": "earned_value / Actual lines assigned to a WBS task",
+      "task_cpi": "task earned value / Actual lines assigned to that task",
+      "blank_pct": "exclude: a blank % Complete is not assessed and the task drops out of value, schedule and earned value (its costs still count in budget, effort and CPI). zero: blank counts as 0%",
+      "lumpsum": "Lumpsum allocations earn value on the task's % Complete",
+      "pct_source": "WBS % Complete is authoritative; the Deliverables % is informational",
+      "zero_planned_cost": "a task with no planned cost has no weight in value progress (see ZERO_COST_TASK)",
+      "lines_after_as_of_excluded": 0
+    }
+  }
+}
