@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pmkit"
-version = "0.5.0"
+version = "0.6.0"
 description = "Read-only PM analytics over project-control workbooks; emits schema-versioned JSON."
 requires-python = ">=3.11"
 dependencies = ["pandas>=2.0", "openpyxl>=3.1"]
