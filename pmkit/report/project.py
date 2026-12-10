@@ -11,6 +11,7 @@ from typing import Any
 
 from pmkit.calc.burn import required_burn
 from pmkit.calc.capacity import CapacityResource, compute_capacity
+from pmkit.calc.required_capacity import RequiredSlice, required_capacity
 from pmkit.calc.progress import TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, \
     tracking_signals
 from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, Resource, \
@@ -418,6 +419,82 @@ def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclu
     return block, extra
 
 
+REQUIRED_VALUE_KEYS = (
+    "blended_rate", "blended_rate_people", "blended_rate_other", "planned_hours",
+    "planned_people_hours", "planned_hourly_cost", "planned_lumpsum", "lumpsum_to_come",
+    "period_hours", "team_max_fte", "team_max_fte_reason", "planned_people_fte", "whole_project",
+    "to_go", "basis")
+
+
+def required_capacity_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, Any],
+                            capacity: dict[str, Any], as_of: date | None) -> dict[str, Any]:
+    """Exercise 3. Needs both the budget's and the capacity's inputs."""
+    if not budget["available"] or not capacity["available"]:
+        seen, found = set(), []
+        for f in budget["blocking_findings"] + capacity["blocking_findings"]:
+            key = tuple(f.values())
+            if key not in seen:
+                seen.add(key)
+                found.append(f)
+        d = {"available": False, "reason": "VALIDATION_ERROR", "blocking_findings": found}
+        d.update({k: None for k in REQUIRED_VALUE_KEYS})
+        return d
+    types, max_fte = {}, {}
+    for _, v in p.validation.tables[RESOURCES.table].rows:
+        if v.get("Resource Name"):
+            types[str(v["Resource Name"])] = v.get("Type")
+            max_fte[str(v["Resource Name"])] = as_number(v.get("Max FTE"))
+    consumed_by: dict[str, float] = {}
+    for a in p.actuals.lines:
+        if a.line.status in ("Actual", "Committed") and a.line.resource and (
+                as_of is None or a.line.date is None or a.line.date <= as_of):
+            consumed_by[a.line.resource] = consumed_by.get(a.line.resource, 0.0) + a.amount
+    rc = required_capacity(budget["total_budget"], budget["consumed"], p.validation.allocations,
+                           types, max_fte, consumed_by, project["periods_total"],
+                           project["periods_elapsed"], capacity["period_hours"])
+    h = lambda x: None if x is None else round(x, HOURS_DP)  # noqa: E731
+    f3 = lambda x: None if x is None else round(x, 3)  # noqa: E731
+
+    def sl(s: RequiredSlice) -> dict[str, Any]:
+        return {"envelope": money(s.envelope), "required_hours": h(s.hours),
+                "required_people_hours": h(s.people_hours),
+                "required_other_hours": h(s.other_hours),
+                "required_people_fte": f3(s.people_fte), "periods": s.periods,
+                "reason": s.reason}
+
+    return {
+        "available": True, "reason": None, "blocking_findings": [],
+        "blended_rate": money(rc.blended_rate),
+        "blended_rate_people": money(rc.blended_rate_people),
+        "blended_rate_other": money(rc.blended_rate_other),
+        "planned_hours": h(rc.planned_hours), "planned_people_hours": h(rc.planned_people_hours),
+        "planned_hourly_cost": money(rc.planned_hourly_cost),
+        "planned_lumpsum": money(rc.planned_lumpsum),
+        "lumpsum_to_come": money(rc.lumpsum_to_come),
+        "period_hours": capacity["period_hours"],
+        "team_max_fte": f3(rc.team_max_fte),
+        "team_max_fte_reason": None if rc.team_max_fte is not None else "NO_AVAILABILITY",
+        "planned_people_fte": f3(rc.planned_people_fte),
+        "whole_project": sl(rc.whole), "to_go": sl(rc.to_go),
+        "basis": {
+            "blended_rate": "planned hourly cost / planned hours, hourly resources only (people "
+                            "and equipment); _people and _other split it",
+            "whole_project.envelope": "total_budget - planned lumpsum cost (fixed-price items "
+                                      "buy no hours); contingency is not held back",
+            "to_go.envelope": "total_budget - consumed (Actual + Committed) - lumpsum still to "
+                              "come (planned lumpsum not yet consumed, per resource)",
+            "required_hours": "envelope / blended_rate, split between people and other hourly "
+                              "resources in the plan's hour mix",
+            "required_people_fte": "required people hours / (periods x period_hours), an "
+                                   "average over the slice",
+            "team_max_fte": "sum of Max FTE of the People allocated on this project; compare "
+                            "with required_people_fte to see whether the budget is deliverable "
+                            "with this team",
+            "planned_people_fte": "the plan's own average people FTE over the whole project",
+        },
+    }
+
+
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
                      blank_pct: str = "exclude") -> dict[str, Any]:
     ov = p.validation.overview
@@ -437,4 +514,6 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["burn"] = burn_block(doc["project"], doc["budget"])
     doc["capacity"] = capacity_block(p)
     doc["progress"] = progress
+    doc["required_capacity"] = required_capacity_block(p, doc["project"], doc["budget"],
+                                                       doc["capacity"], as_of)
     return doc
