@@ -36,3 +36,7 @@ into the `--out` folder, so earlier runs are kept as snapshots of the plan over 
 Progress (exercise 6) reports four cost-weighted measures and CPI, per task and for the
 project. A blank % Complete is treated as not assessed and the task is left out of value and
 schedule progress; pass `--blank-pct zero` to count it as 0% instead.
+
+Required capacity (exercise 3) works backwards from the budget: the hours and people FTE
+needed to spend it at the plan's blended rate, for the whole project and for what is left,
+next to the team's total Max FTE.

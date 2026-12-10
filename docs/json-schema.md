@@ -133,3 +133,24 @@ three comparable tasks, a warning is added to `validation`. It flags a symptom o
 
 Gating: errors on the budget's inputs, on WBS Task ID, dates or % Complete, or on Resource map
 or Costs Task ID block the whole block.
+
+## `required_capacity` (exercise 3)
+
+The capacity needed to spend the budget at the planned blended rate, as a sanity check on
+whether the budget is deliverable with the team.
+
+| Key | Meaning |
+| --- | --- |
+| `blended_rate` | planned hourly cost ÷ planned hours, hourly resources only (people and equipment); `blended_rate_people` and `blended_rate_other` split it |
+| `planned_lumpsum`, `lumpsum_to_come` | fixed-price plan, and the part of it not yet consumed (per resource) |
+| `period_hours` | weeks per period × hours per week |
+| `team_max_fte` | sum of Max FTE of the People allocated on the project (null with `NO_AVAILABILITY` if any is blank) |
+| `planned_people_fte` | the plan's own average people FTE over the project |
+| `whole_project`, `to_go` | each: `envelope`, `required_hours`, `required_people_hours`, `required_other_hours`, `required_people_fte`, `periods`, `reason` |
+
+`whole_project.envelope` = total budget − planned lumpsum (contingency is not held back);
+`to_go.envelope` = total budget − consumed − lumpsum still to come, over the remaining periods.
+Required hours = envelope ÷ blended rate, split between people and other hourly resources in
+the plan's hour mix; required people FTE = required people hours ÷ (periods × period hours).
+Compare `required_people_fte` with `team_max_fte`. Blocked when either `budget` or `capacity`
+is blocked.

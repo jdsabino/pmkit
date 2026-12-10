@@ -14,7 +14,8 @@
     "budget",
     "burn",
     "capacity",
-    "progress"
+    "progress",
+    "required_capacity"
   ],
   "properties": {
     "schema_version": {
@@ -65,6 +66,9 @@
     },
     "progress": {
       "$ref": "#/$defs/progress"
+    },
+    "required_capacity": {
+      "$ref": "#/$defs/required_capacity"
     }
   },
   "$defs": {
@@ -1340,6 +1344,223 @@
           "items": {
             "$ref": "#/$defs/progress_task"
           }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "required_slice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envelope",
+        "required_hours",
+        "required_people_hours",
+        "required_other_hours",
+        "required_people_fte",
+        "periods",
+        "reason"
+      ],
+      "properties": {
+        "envelope": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_people_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_other_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_people_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "periods": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_PLANNED_HOURS",
+                "NO_PERIODS",
+                "NO_AS_OF",
+                "NO_REMAINING_PERIODS"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "required_capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "blended_rate",
+        "blended_rate_people",
+        "blended_rate_other",
+        "planned_hours",
+        "planned_people_hours",
+        "planned_hourly_cost",
+        "planned_lumpsum",
+        "lumpsum_to_come",
+        "period_hours",
+        "team_max_fte",
+        "team_max_fte_reason",
+        "planned_people_fte",
+        "whole_project",
+        "to_go",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "blended_rate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "blended_rate_people": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "blended_rate_other": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_people_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_hourly_cost": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_lumpsum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lumpsum_to_come": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "period_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team_max_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team_max_fte_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_AVAILABILITY"
+              ]
+            }
+          ]
+        },
+        "planned_people_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "whole_project": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/required_slice"
+            }
+          ]
+        },
+        "to_go": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/required_slice"
+            }
+          ]
         },
         "basis": {
           "type": [
