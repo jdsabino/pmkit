@@ -188,7 +188,7 @@ today when it is not given (`as_of_source: "today"`).
 | Key | Meaning |
 | --- | --- |
 | `projects[]` | One summary per project. `key` is the Overview SAP code; the folder name is used when the code is missing, and `<code>@<folder>` when two projects share a code (`DUPLICATE_PROJECT`). Each summary has its validation status and counts, budget figures, the to-go burn rate, the four progress measures and CPI, the required people FTE to go next to `team_max_fte`, counts of deliverable flags, the resources over-allocated within that project, and `output_file` |
-| `validation` | Portfolio findings (`project: null`) plus every project's findings, each tagged with `project` |
+| `validation` | Every project's findings, each tagged with `project`, plus the portfolio's own findings. A portfolio finding about one project (`DUPLICATE_PROJECT`, `NO_SAP_CODE`) carries that project's key; the others have `project: null`. Portfolio findings never appear in `pmkit validate`, so a run can have errors while every workbook validates clean; the terminal lists them under "Portfolio checks" |
 | `rollups.budget` | Total budget, planned, actual, committed, consumed and remaining, summed over projects whose budget is available. These are null with `MIXED_CURRENCY` when the projects use different currencies |
 | `rollups.burn` | Sums of the required linear and to-go rates. These are null with `MIXED_PERIOD_TYPE` or `MIXED_CURRENCY` |
 | `capacity.by_resource[]` | One entry per resource across every project: `projects`, `planned_hours`, the peak month, `overallocated_months`, and `by_month[]`. Each month has `hours`, `by_project`, `fte` (People only), `available_fte`, `available_hours`, `utilisation_pct` and `overallocated` |

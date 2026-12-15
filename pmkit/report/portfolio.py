@@ -39,24 +39,33 @@ def safe_name(key: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", key).strip("_") or "project"
 
 
+Tagged = tuple[Finding, "str | None"]     # a portfolio finding and the project key it concerns
+
+
 def assign_keys(items: list[tuple[str, LoadedProject, dict[str, Any]]]
-                ) -> tuple[list[PortfolioProject], list[Finding]]:
-    """Project key = Overview SAP code; folder name when it is missing; never two alike."""
+                ) -> tuple[list[PortfolioProject], list[Tagged]]:
+    """Project key = Overview SAP code; folder name when it is missing; never two alike.
+
+    The findings are tagged with the project they concern, so a run can say which project an
+    error belongs to even though it comes from no workbook (``pmkit validate`` cannot see it).
+    """
     out, findings, seen = [], [], Counter()
     for folder, lp, doc in items:
         sap = doc["project"]["sap_code"]
         key = str(sap) if sap else folder
         if not sap:
-            findings.append(Finding(Severity.WARNING, "NO_SAP_CODE", SHEET, None, None, folder,
-                                    f"{folder}: no SAP code on Overview; the folder name is "
-                                    f"used as the project key."))
+            findings.append((Finding(Severity.WARNING, "NO_SAP_CODE", SHEET, None, None, folder,
+                                     f"{folder}: no SAP code on Overview; the folder name is "
+                                     f"used as the project key."), key))
         seen[key] += 1
         if seen[key] > 1:
-            findings.append(Finding(Severity.ERROR, "DUPLICATE_PROJECT", SHEET, None, None, key,
-                                    f"SAP code {key} is used by more than one project "
-                                    f"(again in {folder}/); events and calendars cannot be told "
-                                    f"apart."))
+            first = next(p.folder for p in out if p.key == key)
+            dup = Finding(Severity.ERROR, "DUPLICATE_PROJECT", SHEET, None, "SAP code", key,
+                          f"SAP code {key} is on the Overview of both {first}/ and {folder}/; "
+                          f"give each project its own code. This is a portfolio check, so "
+                          f"pmkit validate on either workbook does not report it.")
             key = f"{key}@{folder}"
+            findings.append((dup, key))
         out.append(PortfolioProject(key, folder, lp, doc))
     return out, findings
 
@@ -259,12 +268,14 @@ def portfolio_header(root: Path, as_of: date | None, as_of_source: str) -> dict[
 
 
 def portfolio_document(root: Path, projects: list[PortfolioProject], gr: GlobalResources,
-                       portfolio_findings: list[Finding], as_of: date | None,
+                       portfolio_findings: list[Finding | Tagged], as_of: date | None,
                        as_of_source: str, month_hours: float | None = None) -> dict[str, Any]:
     mh, mh_basis = month_hours_for(projects, month_hours)
     capacity, cap_findings = capacity_section(projects, gr, mh, mh_basis)
-    own = portfolio_findings + gr.findings + cap_findings
-    findings = [{**f.to_json(), "project": None} for f in own]
+    tagged = [f if isinstance(f, tuple) else (f, None)
+              for f in portfolio_findings + gr.findings + cap_findings]
+    own = [f for f, _ in tagged]
+    findings = [{**f.to_json(), "project": key} for f, key in tagged]
     for p in projects:
         findings += [{**f, "project": p.key} for f in p.doc["validation"]["findings"]]
     all_f = own + [f for p in projects for f in p.loaded.findings]

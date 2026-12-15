@@ -212,14 +212,27 @@ def _cmd_portfolio(args) -> int:
                                    encoding="utf-8")
     doc = portfolio_document(root, projects, gr, disc_findings + key_findings, as_of,
                              as_of_source, args.month_hours)
+    workbook_keys = {(p.key, f["code"], f["sheet"], f["row"], f["field"])
+                     for p in projects for f in p.doc["validation"]["findings"]}
+    extra = [f for f in doc["validation"]["findings"]
+             if (f["project"], f["code"], f["sheet"], f["row"], f["field"]) not in workbook_keys]
     (target / "portfolio.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False),
                                            encoding="utf-8")
     for p in projects:
-        print(f"{p.key:<20} {p.doc['validation']['status']:<9} {p.loaded.path.name}")
+        n = sum(1 for f in extra if f["project"] == p.key and f["severity"] == "error")
+        more = f"  (+{n} portfolio error{'s' if n > 1 else ''}, below)" if n else ""
+        print(f"{p.key:<20} {p.doc['validation']['status']:<9} {p.loaded.path.name}{more}")
+    shown = [f for f in extra if f["severity"] != "info" or f["code"] == "NO_PROJECT_WORKBOOK"]
+    if shown:
+        print("Portfolio checks (these come from comparing projects or from the shared "
+              "resources file, so pmkit validate does not report them):")
+        for f in sorted(shown, key=lambda f: ("error", "warning", "info").index(f["severity"])):
+            who = f"[{f['project']}] " if f["project"] else ""
+            print(f"  {f['severity']:<7} {f['code']:<28} {who}{f['message']}")
     over = doc["capacity"]["overallocated_resources"]
     print(f"{len(projects)} projects; over-allocated across projects: "
           f"{', '.join(over) if over else 'none'}")
-    print(f"-> {target}")
+    print(f"portfolio: {doc['validation']['status']} -> {target}")
     return 1 if doc["validation"]["status"] == "errors" else 0
 
 

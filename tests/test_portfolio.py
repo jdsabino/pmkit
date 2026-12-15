@@ -181,6 +181,32 @@ def test_duplicate_sap_code(tmp_path):
     assert "DUPLICATE_PROJECT" in {f["code"] for f in doc["validation"]["findings"]}
 
 
+def test_portfolio_errors_validate_cannot_see_are_printed(tmp_path, capsys):
+    """Each workbook validates without errors, yet the run has errors: the terminal says why."""
+    r = tmp_path / "projects"
+    make_project(r / "A", "P-1")
+    make_project(r / "B", "P-1")                       # same SAP code as A
+    c = make_project(r / "C", "P-3")
+    shutil.copy(c, r / "C" / "C - copy.xlsx")          # two project workbooks in one folder
+    capsys.readouterr()
+    code, _, doc = run(r, tmp_path)
+    out = capsys.readouterr().out
+    assert code == 1
+    assert {p["validation_status"] for p in doc["projects"]} != {"errors"}
+    dup = next(f for f in doc["validation"]["findings"] if f["code"] == "DUPLICATE_PROJECT")
+    assert dup["project"] == "P-1@B" and "A/" in dup["message"] and "B/" in dup["message"]
+    assert "+1 portfolio error" in out
+    assert "DUPLICATE_PROJECT" in out and "AMBIGUOUS_PROJECT_WORKBOOK" in out
+    assert "portfolio: errors" in out
+
+
+def test_clean_portfolio_prints_no_portfolio_errors(root, tmp_path, capsys):
+    capsys.readouterr()
+    run(root, tmp_path)
+    out = capsys.readouterr().out
+    assert "portfolio error" not in out and "DUPLICATE_PROJECT" not in out
+
+
 def test_dated_run_folder_keeps_every_run(root, tmp_path):
     _, first, doc = run(root, tmp_path)
     _, second, _ = run(root, tmp_path)

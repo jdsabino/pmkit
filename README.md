@@ -61,6 +61,11 @@ Each run writes a new dated folder with `portfolio.json` and every project's JSO
 output is `capacity`: each person's and instrument's load per month, summed over every
 project, against that availability.
 
+A run can report errors even when `pmkit validate` finds none in any workbook. Those come from
+checks across projects or on the shared resources file, such as two projects with the same SAP
+code, or two project workbooks at the top of one folder. The terminal lists them under
+"Portfolio checks" and marks the project they concern.
+
 Settings can also go in `pmkit.toml` at the root: `output_dir`, `resources_file`, `currency`,
 `blank_pct`, `due_soon_days` and `workbooks`. A `workbooks` list replaces the folder scan.
 Command-line options take precedence.
