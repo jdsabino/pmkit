@@ -179,8 +179,10 @@ blocked source is left out and named in `sources_missing`.
 # Portfolio document (`schema/portfolio.schema.json`)
 
 `pmkit portfolio <root> --out <dir>` scans the immediate subfolders of `<root>`. In each one it
-takes the single workbook at the top level that contains `tblWBS`. It never looks inside
-subfolders, and it skips folders whose name starts with `_` or `.`. Each run writes a new dated
+takes the single workbook at the top level that contains `tblWBS`; when there are several, it
+takes the one named `pc-<folder name>.xlsx` (case, spaces, `-` and `_` ignored). It never looks
+inside subfolders, and it skips folders whose name starts with `_` or `.` and folders that hold
+earlier portfolio runs. Each run writes a new dated
 folder, `<dir>/<YYYY-MM-DD_HHMMSS>/`, holding `portfolio.json` and `projects/<key>.json` (the
 full project documents). Every project is computed at the same `as_of`, which is `--as-of`, or
 today when it is not given (`as_of_source: "today"`).
@@ -210,4 +212,4 @@ Portfolio finding codes:
 
 - `ROOT_NOT_FOUND`, `AMBIGUOUS_PROJECT_WORKBOOK`, `DUPLICATE_PROJECT`, `AVAILABILITY_OVERLAP` (errors)
 - `NO_SAP_CODE`, `GLOBAL_RESOURCES_MISSING`, `GLOBAL_RESOURCE_UNKNOWN`, `RESOURCE_TYPE_MISMATCH` (warnings)
-- `NO_PROJECT_WORKBOOK` (info)
+- `NO_PROJECT_WORKBOOK`, `PROJECT_WORKBOOK_BY_NAME` (info)

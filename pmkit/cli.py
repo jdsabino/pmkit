@@ -168,6 +168,22 @@ def run_folder(out: Path, now: datetime | None = None) -> Path:
     return target
 
 
+def escaped_spaces(args) -> str | None:
+    """A path typed with backslash-escaped spaces, as a Unix shell wants ("OneDrive\\ -\\ TNO").
+
+    Windows keeps the backslashes, so the path silently points somewhere else (here the run
+    would be written into a new 'OneDrive' folder). Quote such paths instead.
+    """
+    values = [("the projects folder", getattr(args, "root", None))]
+    values += [(f"--{o}", getattr(args, o, None)) for o in ("out", "resources", "config", "csv")]
+    values += [("the workbook", w) for w in getattr(args, "workbooks", None) or
+               [getattr(args, "workbook", None)]]
+    for label, value in values:
+        if value is not None and "\\ " in str(value):
+            return f"{label} {value}"
+    return None
+
+
 def _cmd_portfolio(args) -> int:
     cfg_path = args.config or (args.root / DEFAULT_CONFIG_NAME if args.root else None)
     try:
@@ -242,6 +258,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 0
+    bad = escaped_spaces(args)
+    if bad:
+        print(f"pmkit {args.command}: {bad} has a backslash before a space. Put the whole path "
+              f"in quotes instead (\"C:\\My Folder\\runs\"); with the backslashes it points "
+              f"to a different folder.", file=sys.stderr)
+        return 2
     if args.command == "validate":
         return _cmd_validate(args)
     if args.command == "actuals":
