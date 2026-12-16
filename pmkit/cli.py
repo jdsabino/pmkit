@@ -48,6 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="A blank %% Complete: exclude the task (default) or count it as 0%%")
     pr.add_argument("--due-soon-days", type=int, default=30,
                     help="Deliverables due within this many days are DUE SOON (default 30)")
+    pr.add_argument("--trailing-periods", type=int, default=3,
+                    help="Periods in the trailing burn rate (default 3)")
     pr.add_argument("--overwrite", action="store_true",
                     help="Write <workbook>.json and replace it, instead of a new dated file per run")
     po = sub.add_parser("portfolio", help="Emit the portfolio document for a projects folder")
@@ -65,6 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     po.add_argument("--currency", help="Currency code for projects whose Overview has none")
     po.add_argument("--blank-pct", choices=("exclude", "zero"))
     po.add_argument("--due-soon-days", type=int)
+    po.add_argument("--trailing-periods", type=int)
     po.add_argument("--month-hours", type=float,
                     help="Hours in a full-time month for cross-project FTE (default: from the "
                          "projects, else 160)")
@@ -148,7 +151,8 @@ def _cmd_project(args) -> int:
     worst = 0
     for path in args.workbooks:
         doc = project_document(load_project(path, as_of=args.as_of), args.as_of, args.currency,
-                               args.blank_pct, args.due_soon_days)
+                               args.blank_pct, args.due_soon_days,
+                               args.trailing_periods)
         target = (args.out / f"{path.stem}.json") if args.overwrite else snapshot_path(args.out, path.stem)
         target.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
         v, b = doc["validation"], doc["budget"]
@@ -200,8 +204,9 @@ def _cmd_portfolio(args) -> int:
     items = []
     for path in found:
         lp = load_project(path, as_of=as_of)
-        items.append((path.parent.name, lp, project_document(lp, as_of, currency, blank_pct,
-                                                             due_soon)))
+        items.append((path.parent.name, lp, project_document(
+            lp, as_of, currency, blank_pct, due_soon,
+            args.trailing_periods or cfg.trailing_periods)))
     projects, key_findings = assign_keys(items)
     target = run_folder(out)
     (target / "projects").mkdir()

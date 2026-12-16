@@ -64,3 +64,8 @@ project, against that availability.
 Settings can also go in `pmkit.toml` at the root: `output_dir`, `resources_file`, `currency`,
 `blank_pct`, `due_soon_days` and `workbooks`. A `workbooks` list replaces the folder scan.
 Command-line options take precedence.
+
+Actual burn (exercise 5) gives the spend curve per period (planned, actual, committed and
+their cumulatives), the actual linear and trailing rates, and how they compare with the
+required rates. Rates count Actual lines only, so a purchase order logged as Committed does
+not inflate them. `--trailing-periods` sets the trailing window (default 3).
