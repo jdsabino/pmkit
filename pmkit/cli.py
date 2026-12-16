@@ -168,6 +168,22 @@ def run_folder(out: Path, now: datetime | None = None) -> Path:
     return target
 
 
+def escaped_spaces(args) -> str | None:
+    """A path typed with backslash-escaped spaces, as a Unix shell wants ("OneDrive\\ -\\ TNO").
+
+    Windows keeps the backslashes, so the path silently points somewhere else (here the run
+    would be written into a new 'OneDrive' folder). Quote such paths instead.
+    """
+    values = [("the projects folder", getattr(args, "root", None))]
+    values += [(f"--{o}", getattr(args, o, None)) for o in ("out", "resources", "config", "csv")]
+    values += [("the workbook", w) for w in getattr(args, "workbooks", None) or
+               [getattr(args, "workbook", None)]]
+    for label, value in values:
+        if value is not None and "\\ " in str(value):
+            return f"{label} {value}"
+    return None
+
+
 def _cmd_portfolio(args) -> int:
     cfg_path = args.config or (args.root / DEFAULT_CONFIG_NAME if args.root else None)
     try:
@@ -212,14 +228,27 @@ def _cmd_portfolio(args) -> int:
                                    encoding="utf-8")
     doc = portfolio_document(root, projects, gr, disc_findings + key_findings, as_of,
                              as_of_source, args.month_hours)
+    workbook_keys = {(p.key, f["code"], f["sheet"], f["row"], f["field"])
+                     for p in projects for f in p.doc["validation"]["findings"]}
+    extra = [f for f in doc["validation"]["findings"]
+             if (f["project"], f["code"], f["sheet"], f["row"], f["field"]) not in workbook_keys]
     (target / "portfolio.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False),
                                            encoding="utf-8")
     for p in projects:
-        print(f"{p.key:<20} {p.doc['validation']['status']:<9} {p.loaded.path.name}")
+        n = sum(1 for f in extra if f["project"] == p.key and f["severity"] == "error")
+        more = f"  (+{n} portfolio error{'s' if n > 1 else ''}, below)" if n else ""
+        print(f"{p.key:<20} {p.doc['validation']['status']:<9} {p.loaded.path.name}{more}")
+    shown = [f for f in extra if f["severity"] != "info" or f["code"] == "NO_PROJECT_WORKBOOK"]
+    if shown:
+        print("Portfolio checks (these come from comparing projects or from the shared "
+              "resources file, so pmkit validate does not report them):")
+        for f in sorted(shown, key=lambda f: ("error", "warning", "info").index(f["severity"])):
+            who = f"[{f['project']}] " if f["project"] else ""
+            print(f"  {f['severity']:<7} {f['code']:<28} {who}{f['message']}")
     over = doc["capacity"]["overallocated_resources"]
     print(f"{len(projects)} projects; over-allocated across projects: "
           f"{', '.join(over) if over else 'none'}")
-    print(f"-> {target}")
+    print(f"portfolio: {doc['validation']['status']} -> {target}")
     return 1 if doc["validation"]["status"] == "errors" else 0
 
 
@@ -229,6 +258,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 0
+    bad = escaped_spaces(args)
+    if bad:
+        print(f"pmkit {args.command}: {bad} has a backslash before a space. Put the whole path "
+              f"in quotes instead (\"C:\\My Folder\\runs\"); with the backslashes it points "
+              f"to a different folder.", file=sys.stderr)
+        return 2
     if args.command == "validate":
         return _cmd_validate(args)
     if args.command == "actuals":

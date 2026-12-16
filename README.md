@@ -52,7 +52,9 @@ pmkit portfolio path/to/projects --out path/to/runs [--as-of 2026-06-30] [--reso
 ```
 
 The projects folder holds one subfolder per project, each with its tracking workbook at the
-top level and any auxiliary files in subfolders. Put `resources.xlsx` at the root (start from `docs/resources-template.xlsx`). It needs a
+top level and any auxiliary files in subfolders. When a project folder holds more than one
+workbook, `pc-<folder name>.xlsx` is used. On Windows, put paths with spaces in quotes
+(`--out "C:\OneDrive - TNO\runs"`); a backslash before a space is refused. Put `resources.xlsx` at the root (start from `docs/resources-template.xlsx`). It needs a
 table named `tblGlobalResources` with the columns Resource Name, Type, Available FTE, From, To
 and Notes. Available FTE is the person's or instrument's total availability across all
 projects. Add more than one row, with From/To dates, when that availability changes over time.
@@ -60,6 +62,11 @@ projects. Add more than one row, with From/To dates, when that availability chan
 Each run writes a new dated folder with `portfolio.json` and every project's JSON. The main
 output is `capacity`: each person's and instrument's load per month, summed over every
 project, against that availability.
+
+A run can report errors even when `pmkit validate` finds none in any workbook. Those come from
+checks across projects or on the shared resources file, such as two projects with the same SAP
+code, or two project workbooks at the top of one folder. The terminal lists them under
+"Portfolio checks" and marks the project they concern.
 
 Settings can also go in `pmkit.toml` at the root: `output_dir`, `resources_file`, `currency`,
 `blank_pct`, `due_soon_days` and `workbooks`. A `workbooks` list replaces the folder scan.
