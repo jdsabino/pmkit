@@ -76,3 +76,8 @@ Actual burn (exercise 5) gives the spend curve per period (planned, actual, comm
 their cumulatives), the actual linear and trailing rates, and how they compare with the
 required rates. Rates count Actual lines only, so a purchase order logged as Committed does
 not inflate them. `--trailing-periods` sets the trailing window (default 3).
+
+Forecasting (exercise 7) shows three estimates at completion side by side: remaining plan,
+CPI-based and spend curve, each with its assumptions. The headline is the remaining plan until
+CPI is mature (3 periods of actuals and 50% value progress), then CPI-based. The completion
+date comes from Earned Schedule.

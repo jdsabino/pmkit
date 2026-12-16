@@ -19,7 +19,8 @@
     "deliverables",
     "events",
     "calendar",
-    "actual_burn"
+    "actual_burn",
+    "forecast"
   ],
   "properties": {
     "schema_version": {
@@ -85,6 +86,9 @@
     },
     "actual_burn": {
       "$ref": "#/$defs/actual_burn"
+    },
+    "forecast": {
+      "$ref": "#/$defs/forecast"
     }
   },
   "$defs": {
@@ -2315,6 +2319,318 @@
           "items": {
             "$ref": "#/$defs/burn_series_row"
           }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "forecast_method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "eac",
+        "etc",
+        "etc_floored_at_commitments",
+        "vac",
+        "vac_envelope",
+        "hours_to_complete",
+        "implied_fte_to_complete",
+        "refused_reason",
+        "assumptions",
+        "subjective_inputs"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "remaining_plan",
+            "cpi_based",
+            "curve"
+          ]
+        },
+        "eac": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "etc": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "etc_floored_at_commitments": {
+          "type": "boolean"
+        },
+        "vac": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vac_envelope": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hours_to_complete": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "implied_fte_to_complete": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refused_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_ACTUAL_COST",
+                "INSUFFICIENT_HISTORY",
+                "NO_AS_OF"
+              ]
+            }
+          ]
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subjective_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "earned_schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "es_periods",
+        "at_periods",
+        "spi_t",
+        "planned_duration_periods",
+        "ieac_t_periods",
+        "reason"
+      ],
+      "properties": {
+        "es_periods": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "at_periods": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "spi_t": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned_duration_periods": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ieac_t_periods": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_PLANNED_VALUE",
+                "NO_EARNED_VALUE",
+                "INSUFFICIENT_HISTORY"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "forecast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "headline_method",
+        "headline_reason",
+        "confidence",
+        "bac",
+        "total_budget",
+        "actual_cost",
+        "earned_value",
+        "open_commitments",
+        "eac",
+        "etc",
+        "vac",
+        "methods",
+        "earned_schedule",
+        "forecast_completion_date",
+        "completion_reason",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "headline_method": {
+          "enum": [
+            "remaining_plan",
+            "cpi_based",
+            null
+          ]
+        },
+        "headline_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            null
+          ]
+        },
+        "bac": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_budget": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_cost": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "earned_value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open_commitments": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "eac": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "etc": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vac": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "methods": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/forecast_method"
+          }
+        },
+        "earned_schedule": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/earned_schedule"
+            }
+          ]
+        },
+        "forecast_completion_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "completion_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_PLANNED_VALUE",
+                "NO_EARNED_VALUE",
+                "INSUFFICIENT_HISTORY",
+                "NO_AS_OF"
+              ]
+            }
+          ]
         },
         "basis": {
           "type": [
