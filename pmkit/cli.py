@@ -11,7 +11,11 @@ from pathlib import Path
 from pmkit import SCHEMA_VERSION, __version__
 import csv
 
+from pmkit.config import DEFAULT_CONFIG_NAME, load_config
+from pmkit.io.discover import discover
+from pmkit.io.global_resources import DEFAULT_NAME as GLOBAL_DEFAULT, read_global_resources
 from pmkit.io.loader import load_project
+from pmkit.report.portfolio import assign_keys, portfolio_document, safe_name
 from pmkit.report.emit import header, validation_block
 from pmkit.report.project import project_document
 
@@ -46,7 +50,24 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Deliverables due within this many days are DUE SOON (default 30)")
     pr.add_argument("--overwrite", action="store_true",
                     help="Write <workbook>.json and replace it, instead of a new dated file per run")
-    sub.add_parser("portfolio", help="Emit the portfolio document (not built yet)")
+    po = sub.add_parser("portfolio", help="Emit the portfolio document for a projects folder")
+    po.add_argument("root", type=Path, nargs="?",
+                    help="Projects folder: one subfolder per project (default: root in pmkit.toml)")
+    po.add_argument("--config", type=Path,
+                    help="pmkit.toml (default: <root>/pmkit.toml when it exists)")
+    po.add_argument("--out", type=Path,
+                    help="Each run writes a new dated folder in here (default: output_dir in "
+                         "pmkit.toml)")
+    po.add_argument("--as-of", type=date.fromisoformat,
+                    help="Analysis date for every project (default: today)")
+    po.add_argument("--resources", type=Path,
+                    help="Shared resources file (default: <root>/resources.xlsx)")
+    po.add_argument("--currency", help="Currency code for projects whose Overview has none")
+    po.add_argument("--blank-pct", choices=("exclude", "zero"))
+    po.add_argument("--due-soon-days", type=int)
+    po.add_argument("--month-hours", type=float,
+                    help="Hours in a full-time month for cross-project FTE (default: from the "
+                         "projects, else 160)")
     return parser
 
 
@@ -137,6 +158,71 @@ def _cmd_project(args) -> int:
     return worst
 
 
+def run_folder(out: Path, now: datetime | None = None) -> Path:
+    """A new dated folder for one portfolio run; never an existing one."""
+    stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M%S")
+    target, n = out / stamp, 2
+    while target.exists():
+        target, n = out / f"{stamp}-{n}", n + 1
+    target.mkdir(parents=True)
+    return target
+
+
+def _cmd_portfolio(args) -> int:
+    cfg_path = args.config or (args.root / DEFAULT_CONFIG_NAME if args.root else None)
+    try:
+        cfg = load_config(cfg_path)
+    except ValueError as e:
+        print(f"pmkit portfolio: {e}", file=sys.stderr)
+        return 2
+    root = args.root or cfg.root
+    out = args.out or cfg.output_dir
+    if root is None or out is None:
+        print("pmkit portfolio: give the projects folder and --out (or root and output_dir in "
+              "pmkit.toml)", file=sys.stderr)
+        return 2
+    root, out = root.resolve(), out.resolve()
+    if out == root or root in out.parents and out.parent != root:
+        print("pmkit portfolio: --out must not be inside a project folder", file=sys.stderr)
+        return 2
+    as_of, as_of_source = (args.as_of, "cli") if args.as_of else (date.today(), "today")
+    blank_pct = args.blank_pct or cfg.blank_pct
+    due_soon = args.due_soon_days if args.due_soon_days is not None else cfg.due_soon_days
+    currency = args.currency or cfg.currency
+
+    if cfg.workbooks:
+        found, disc_findings = list(cfg.workbooks), []
+    else:
+        d = discover(root, exclude=out)
+        found, disc_findings = d.workbooks, d.findings
+    gr = read_global_resources(args.resources or cfg.resources_file or root / GLOBAL_DEFAULT)
+
+    items = []
+    for path in found:
+        lp = load_project(path, as_of=as_of)
+        items.append((path.parent.name, lp, project_document(lp, as_of, currency, blank_pct,
+                                                             due_soon)))
+    projects, key_findings = assign_keys(items)
+    target = run_folder(out)
+    (target / "projects").mkdir()
+    for p in projects:
+        name = f"projects/{safe_name(p.key)}.json"
+        p.output_file = name
+        (target / name).write_text(json.dumps(p.doc, indent=2, ensure_ascii=False),
+                                   encoding="utf-8")
+    doc = portfolio_document(root, projects, gr, disc_findings + key_findings, as_of,
+                             as_of_source, args.month_hours)
+    (target / "portfolio.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False),
+                                           encoding="utf-8")
+    for p in projects:
+        print(f"{p.key:<20} {p.doc['validation']['status']:<9} {p.loaded.path.name}")
+    over = doc["capacity"]["overallocated_resources"]
+    print(f"{len(projects)} projects; over-allocated across projects: "
+          f"{', '.join(over) if over else 'none'}")
+    print(f"-> {target}")
+    return 1 if doc["validation"]["status"] == "errors" else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -149,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_actuals(args)
     if args.command == "project":
         return _cmd_project(args)
+    if args.command == "portfolio":
+        return _cmd_portfolio(args)
     print(f"pmkit {args.command}: not implemented yet", file=sys.stderr)
     return 2
 

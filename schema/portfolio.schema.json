@@ -2,12 +2,838 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pmkit.local/schema/portfolio.schema.json",
   "title": "pmkit portfolio document",
-  "description": "Schema 0.1 skeleton. Filled in Phase 9.",
+  "description": "Schema 0.1. One document per portfolio run; see docs/json-schema.md.",
   "type": "object",
-  "required": ["schema_version", "generated_at", "as_of"],
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "as_of",
+    "as_of_source",
+    "pmkit_version",
+    "root",
+    "project_count",
+    "projects",
+    "validation",
+    "rollups",
+    "capacity",
+    "calendar"
+  ],
   "properties": {
-    "schema_version": {"type": "string", "pattern": "^\\d+\\.\\d+$"},
-    "generated_at": {"type": "string", "format": "date-time"},
-    "as_of": {"type": "string", "format": "date"}
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "as_of": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "as_of_source": {
+      "enum": [
+        "cli",
+        "today"
+      ]
+    },
+    "pmkit_version": {
+      "type": "string"
+    },
+    "root": {
+      "type": "string"
+    },
+    "project_count": {
+      "type": "integer"
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/project_summary"
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "counts",
+        "findings"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "warnings",
+            "errors"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error",
+            "warning",
+            "info"
+          ],
+          "properties": {
+            "error": {
+              "type": "integer"
+            },
+            "warning": {
+              "type": "integer"
+            },
+            "info": {
+              "type": "integer"
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        }
+      }
+    },
+    "rollups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "budget",
+        "burn"
+      ],
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/budget_rollup"
+        },
+        "burn": {
+          "$ref": "#/$defs/burn_rollup"
+        }
+      }
+    },
+    "capacity": {
+      "$ref": "#/$defs/capacity"
+    },
+    "calendar": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/calendar_entry"
+      }
+    }
+  },
+  "$defs": {
+    "project_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "folder",
+        "source_file",
+        "output_file",
+        "sap_code",
+        "name",
+        "start_date",
+        "end_date",
+        "period_type",
+        "periods_total",
+        "periods_elapsed",
+        "currency",
+        "validation_status",
+        "validation_counts",
+        "budget_available",
+        "total_budget",
+        "consumed",
+        "remaining",
+        "required_to_go_per_period",
+        "progress_available",
+        "budget_progress",
+        "value_progress",
+        "effort_progress",
+        "schedule_progress",
+        "cpi",
+        "required_people_fte_to_go",
+        "team_max_fte",
+        "deliverable_flags",
+        "overallocated_resources"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "source_file": {
+          "type": "string"
+        },
+        "output_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sap_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "period_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "periods_total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "periods_elapsed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "validation_status": {
+          "enum": [
+            "ok",
+            "warnings",
+            "errors"
+          ]
+        },
+        "validation_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error",
+            "warning",
+            "info"
+          ],
+          "properties": {
+            "error": {
+              "type": "integer"
+            },
+            "warning": {
+              "type": "integer"
+            },
+            "info": {
+              "type": "integer"
+            }
+          }
+        },
+        "budget_available": {
+          "type": "boolean"
+        },
+        "total_budget": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "remaining": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_to_go_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "progress_available": {
+          "type": "boolean"
+        },
+        "budget_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "effort_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "schedule_progress": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cpi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_people_fte_to_go": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team_max_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "deliverable_flags": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "overallocated_resources": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "severity",
+        "code",
+        "sheet",
+        "row",
+        "field",
+        "value",
+        "message",
+        "project"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "sheet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {},
+        "message": {
+          "type": "string"
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "month_load": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month",
+        "hours",
+        "by_project",
+        "fte",
+        "available_fte",
+        "available_hours",
+        "utilisation_pct",
+        "overallocated"
+      ],
+      "properties": {
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "hours": {
+          "type": "number"
+        },
+        "by_project": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "utilisation_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overallocated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "portfolio_resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "type",
+        "unit",
+        "projects",
+        "in_global_file",
+        "availability_reason",
+        "planned_hours",
+        "peak_month",
+        "peak_hours",
+        "peak_fte",
+        "overallocated",
+        "overallocated_months",
+        "by_month"
+      ],
+      "properties": {
+        "resource": {
+          "type": "string"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "enum": [
+            "fte",
+            "hours"
+          ]
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "in_global_file": {
+          "type": "boolean"
+        },
+        "availability_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NOT_IN_GLOBAL_FILE",
+                "NO_GLOBAL_FILE"
+              ]
+            }
+          ]
+        },
+        "planned_hours": {
+          "type": "number"
+        },
+        "peak_month": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "peak_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "peak_fte": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overallocated": {
+          "type": "boolean"
+        },
+        "overallocated_months": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by_month": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/month_load"
+          }
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month_hours",
+        "global_resources_file",
+        "by_resource",
+        "overallocated_resources",
+        "projects_excluded",
+        "basis"
+      ],
+      "properties": {
+        "month_hours": {
+          "type": "number"
+        },
+        "global_resources_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by_resource": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/portfolio_resource"
+          }
+        },
+        "overallocated_resources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projects_excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "basis": {
+          "type": "object"
+        }
+      }
+    },
+    "budget_rollup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projects_included",
+        "projects_excluded",
+        "currency",
+        "currency_unknown_projects",
+        "total_budget",
+        "planned",
+        "actual",
+        "committed",
+        "consumed",
+        "remaining",
+        "consumed_pct",
+        "reason",
+        "basis"
+      ],
+      "properties": {
+        "projects_included": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projects_excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency_unknown_projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "total_budget": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planned": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "committed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "remaining": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "MIXED_CURRENCY",
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "basis": {
+          "type": "string"
+        }
+      }
+    },
+    "burn_rollup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projects_included",
+        "projects_excluded",
+        "period_type",
+        "required_linear_per_period",
+        "required_to_go_per_period",
+        "reason",
+        "basis"
+      ],
+      "properties": {
+        "projects_included": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projects_excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "period_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required_linear_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_to_go_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "MIXED_CURRENCY",
+                "MIXED_PERIOD_TYPE",
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "basis": {
+          "type": "string"
+        }
+      }
+    },
+    "calendar_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "project",
+        "id",
+        "date",
+        "end_date",
+        "type",
+        "title",
+        "status",
+        "flag",
+        "days_to_date"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "deliverable",
+            "event"
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flag": {
+          "enum": [
+            "DONE",
+            "CANCELLED",
+            "OVERDUE",
+            "DUE SOON",
+            "OK",
+            "NO DATE",
+            null
+          ]
+        },
+        "days_to_date": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    }
   }
 }

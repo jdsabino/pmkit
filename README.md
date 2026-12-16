@@ -44,3 +44,23 @@ next to the team's total Max FTE.
 Deliverables and events are reported with their flags recomputed against the as-of date, and
 merged into one calendar sorted by date. A cancelled deliverable is flagged CANCELLED rather
 than OVERDUE. `--due-soon-days` changes the DUE SOON window (default 30).
+
+## Portfolio
+
+```
+pmkit portfolio path/to/projects --out path/to/runs [--as-of 2026-06-30] [--resources file.xlsx]
+```
+
+The projects folder holds one subfolder per project, each with its tracking workbook at the
+top level and any auxiliary files in subfolders. Put `resources.xlsx` at the root (start from `docs/resources-template.xlsx`). It needs a
+table named `tblGlobalResources` with the columns Resource Name, Type, Available FTE, From, To
+and Notes. Available FTE is the person's or instrument's total availability across all
+projects. Add more than one row, with From/To dates, when that availability changes over time.
+
+Each run writes a new dated folder with `portfolio.json` and every project's JSON. The main
+output is `capacity`: each person's and instrument's load per month, summed over every
+project, against that availability.
+
+Settings can also go in `pmkit.toml` at the root: `output_dir`, `resources_file`, `currency`,
+`blank_pct`, `due_soon_days` and `workbooks`. A `workbooks` list replaces the folder scan.
+Command-line options take precedence.
