@@ -18,7 +18,8 @@
     "required_capacity",
     "deliverables",
     "events",
-    "calendar"
+    "calendar",
+    "actual_burn"
   ],
   "properties": {
     "schema_version": {
@@ -81,6 +82,9 @@
     },
     "calendar": {
       "$ref": "#/$defs/calendar"
+    },
+    "actual_burn": {
+      "$ref": "#/$defs/actual_burn"
     }
   },
   "$defs": {
@@ -2043,6 +2047,280 @@
               "events"
             ]
           }
+        }
+      }
+    },
+    "burn_variance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actual_per_period",
+        "required_per_period",
+        "difference",
+        "difference_pct",
+        "state"
+      ],
+      "properties": {
+        "actual_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "required_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "difference": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "difference_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "over",
+            "under",
+            "on",
+            null
+          ]
+        }
+      }
+    },
+    "burn_series_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period",
+        "period_start",
+        "complete",
+        "in_future",
+        "planned",
+        "actual",
+        "committed",
+        "actual_change",
+        "actual_change_pct",
+        "cum_planned",
+        "cum_actual",
+        "cum_consumed"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer"
+        },
+        "period_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "in_future": {
+          "type": "boolean"
+        },
+        "planned": {
+          "type": "number"
+        },
+        "actual": {
+          "type": "number"
+        },
+        "committed": {
+          "type": "number"
+        },
+        "actual_change": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_change_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cum_planned": {
+          "type": "number"
+        },
+        "cum_actual": {
+          "type": "number"
+        },
+        "cum_consumed": {
+          "type": "number"
+        }
+      }
+    },
+    "actual_burn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "blocking_findings",
+        "trailing_n",
+        "actual_to_date",
+        "committed_to_date",
+        "consumed_to_date",
+        "actual_before_t1",
+        "actual_undated",
+        "periods_elapsed",
+        "actual_linear_per_period",
+        "actual_linear_reason",
+        "actual_trailing_per_period",
+        "actual_trailing_reason",
+        "vs_required_linear",
+        "vs_required_to_go",
+        "series",
+        "basis"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "VALIDATION_ERROR"
+              ]
+            }
+          ]
+        },
+        "blocking_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocking_finding"
+          }
+        },
+        "trailing_n": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "actual_to_date": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "committed_to_date": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "consumed_to_date": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_before_t1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_undated": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "periods_elapsed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "actual_linear_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_linear_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_ACTUALS",
+                "NO_PERIODS",
+                "INSUFFICIENT_HISTORY"
+              ]
+            }
+          ]
+        },
+        "actual_trailing_per_period": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "actual_trailing_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_ACTUALS",
+                "INSUFFICIENT_HISTORY"
+              ]
+            }
+          ]
+        },
+        "vs_required_linear": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/burn_variance"
+            }
+          ]
+        },
+        "vs_required_to_go": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/burn_variance"
+            }
+          ]
+        },
+        "series": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/burn_series_row"
+          }
+        },
+        "basis": {
+          "type": [
+            "object",
+            "null"
+          ]
         }
       }
     }

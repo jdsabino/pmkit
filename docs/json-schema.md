@@ -179,8 +179,10 @@ blocked source is left out and named in `sources_missing`.
 # Portfolio document (`schema/portfolio.schema.json`)
 
 `pmkit portfolio <root> --out <dir>` scans the immediate subfolders of `<root>`. In each one it
-takes the single workbook at the top level that contains `tblWBS`. It never looks inside
-subfolders, and it skips folders whose name starts with `_` or `.`. Each run writes a new dated
+takes the single workbook at the top level that contains `tblWBS`; when there are several, it
+takes the one named `pc-<folder name>.xlsx` (case, spaces, `-` and `_` ignored). It never looks
+inside subfolders, and it skips folders whose name starts with `_` or `.` and folders that hold
+earlier portfolio runs. Each run writes a new dated
 folder, `<dir>/<YYYY-MM-DD_HHMMSS>/`, holding `portfolio.json` and `projects/<key>.json` (the
 full project documents). Every project is computed at the same `as_of`, which is `--as-of`, or
 today when it is not given (`as_of_source: "today"`).
@@ -188,7 +190,7 @@ today when it is not given (`as_of_source: "today"`).
 | Key | Meaning |
 | --- | --- |
 | `projects[]` | One summary per project. `key` is the Overview SAP code; the folder name is used when the code is missing, and `<code>@<folder>` when two projects share a code (`DUPLICATE_PROJECT`). Each summary has its validation status and counts, budget figures, the to-go burn rate, the four progress measures and CPI, the required people FTE to go next to `team_max_fte`, counts of deliverable flags, the resources over-allocated within that project, and `output_file` |
-| `validation` | Portfolio findings (`project: null`) plus every project's findings, each tagged with `project` |
+| `validation` | Every project's findings, each tagged with `project`, plus the portfolio's own findings. A portfolio finding about one project (`DUPLICATE_PROJECT`, `NO_SAP_CODE`) carries that project's key; the others have `project: null`. Portfolio findings never appear in `pmkit validate`, so a run can have errors while every workbook validates clean; the terminal lists them under "Portfolio checks" |
 | `rollups.budget` | Total budget, planned, actual, committed, consumed and remaining, summed over projects whose budget is available. These are null with `MIXED_CURRENCY` when the projects use different currencies |
 | `rollups.burn` | Sums of the required linear and to-go rates. These are null with `MIXED_PERIOD_TYPE` or `MIXED_CURRENCY` |
 | `capacity.by_resource[]` | One entry per resource across every project: `projects`, `planned_hours`, the peak month, `overallocated_months`, and `by_month[]`. Each month has `hours`, `by_project`, `fte` (People only), `available_fte`, `available_hours`, `utilisation_pct` and `overallocated` |
@@ -210,4 +212,22 @@ Portfolio finding codes:
 
 - `ROOT_NOT_FOUND`, `AMBIGUOUS_PROJECT_WORKBOOK`, `DUPLICATE_PROJECT`, `AVAILABILITY_OVERLAP` (errors)
 - `NO_SAP_CODE`, `GLOBAL_RESOURCES_MISSING`, `GLOBAL_RESOURCE_UNKNOWN`, `RESOURCE_TYPE_MISMATCH` (warnings)
-- `NO_PROJECT_WORKBOOK` (info)
+- `NO_PROJECT_WORKBOOK`, `PROJECT_WORKBOOK_BY_NAME` (info)
+
+## `actual_burn` (exercise 5)
+
+Rates use **Actual lines only**: a Committed PO consumes budget but must not raise the burn
+rate (brief 6.2). Committed is still shown per period and in `consumed_to_date`.
+
+| Key | Meaning |
+| --- | --- |
+| `actual_linear_per_period` | actual to date ÷ `periods_elapsed` (the same count as `burn`); null with `NO_ACTUALS` on an empty ledger |
+| `actual_trailing_per_period` | actual in the last `trailing_n` complete periods ÷ `trailing_n` (`--trailing-periods`, default 3); null with `INSUFFICIENT_HISTORY` before `trailing_n` periods have ended |
+| `vs_required_linear` | the linear rate against `burn.required_linear_per_period` |
+| `vs_required_to_go` | the trailing rate (current pace) against `burn.required_to_go_per_period` (pace needed from now) |
+| `series[]` | per T period: `planned` (Resource map), `actual`, `committed`, `actual_change` and `actual_change_pct` (period over period), `cum_planned`, `cum_actual`, `cum_consumed`, `complete` (ended by as_of) and `in_future` (starts after as_of) |
+
+Each `vs_*` has `actual_per_period`, `required_per_period`, `difference` (actual − required),
+`difference_pct` (actual ÷ required − 1) and `state` (`over`, `under` or `on`). Actuals dated
+before T1 enter `cum_actual` from the first period (`actual_before_t1`); undated actuals count in
+the totals only (`actual_undated`). Shares the budget's gating.
