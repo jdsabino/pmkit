@@ -89,6 +89,29 @@ def test_two_workbooks_in_one_folder_is_ambiguous(root):
     assert "AMBIGUOUS_PROJECT_WORKBOOK" in {f.code for f in d.findings}
 
 
+def test_pc_folder_name_wins_when_a_folder_has_several_workbooks(root):
+    folder = root / "Project P-100"
+    shutil.copy(folder / "Project P-100.xlsx", folder / "PC-project_p-100.xlsx")
+    d = discover(root)
+    assert folder / "PC-project_p-100.xlsx" in d.workbooks and len(d.workbooks) == 3
+    codes = {f.code for f in d.findings}
+    assert "PROJECT_WORKBOOK_BY_NAME" in codes and "AMBIGUOUS_PROJECT_WORKBOOK" not in codes
+
+
+def test_folder_of_earlier_runs_is_not_a_project(root, tmp_path):
+    run(root, tmp_path)
+    shutil.copytree(tmp_path / "out", root / "portfolio-files")   # runs kept under the root
+    d = discover(root)
+    assert "portfolio-files" not in {f.value for f in d.findings}
+
+
+def test_backslash_escaped_spaces_are_refused(root, tmp_path, capsys):
+    out = str(tmp_path / "One\\ -\\ Drive")
+    assert main(["portfolio", str(root), "--out", out]) == 2
+    assert "quotes" in capsys.readouterr().err
+    assert not (tmp_path / "One\\ -\\ Drive").exists()
+
+
 def test_lock_files_and_underscore_folders_are_skipped(root):
     (root / "Project P-100" / "~$Project P-100.xlsx").write_bytes(b"lock")
     make_project(root / "_archive", "P-999")
@@ -179,6 +202,32 @@ def test_duplicate_sap_code(tmp_path):
     assert code == 1
     assert [p["key"] for p in doc["projects"]] == ["P-1", "P-1@B"]
     assert "DUPLICATE_PROJECT" in {f["code"] for f in doc["validation"]["findings"]}
+
+
+def test_portfolio_errors_validate_cannot_see_are_printed(tmp_path, capsys):
+    """Each workbook validates without errors, yet the run has errors: the terminal says why."""
+    r = tmp_path / "projects"
+    make_project(r / "A", "P-1")
+    make_project(r / "B", "P-1")                       # same SAP code as A
+    c = make_project(r / "C", "P-3")
+    shutil.copy(c, r / "C" / "C - copy.xlsx")          # two project workbooks in one folder
+    capsys.readouterr()
+    code, _, doc = run(r, tmp_path)
+    out = capsys.readouterr().out
+    assert code == 1
+    assert {p["validation_status"] for p in doc["projects"]} != {"errors"}
+    dup = next(f for f in doc["validation"]["findings"] if f["code"] == "DUPLICATE_PROJECT")
+    assert dup["project"] == "P-1@B" and "A/" in dup["message"] and "B/" in dup["message"]
+    assert "+1 portfolio error" in out
+    assert "DUPLICATE_PROJECT" in out and "AMBIGUOUS_PROJECT_WORKBOOK" in out
+    assert "portfolio: errors" in out
+
+
+def test_clean_portfolio_prints_no_portfolio_errors(root, tmp_path, capsys):
+    capsys.readouterr()
+    run(root, tmp_path)
+    out = capsys.readouterr().out
+    assert "portfolio error" not in out and "DUPLICATE_PROJECT" not in out
 
 
 def test_dated_run_folder_keeps_every_run(root, tmp_path):
