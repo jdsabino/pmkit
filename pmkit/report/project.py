@@ -17,7 +17,8 @@ from pmkit.calc.forecast import CURVE_MIN_PERIODS, MATURE_PERIODS, MATURE_VALUE,
     ForecastInputs, earned_schedule, forecast_methods
 from pmkit.calc.capacity import CapacityResource, compute_capacity
 from pmkit.calc.required_capacity import RequiredSlice, required_capacity
-from pmkit.calc.progress import TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, \
+from pmkit.calc.progress import COMPARISON_BREACH, COMPARISON_ON_TRACK, COMPARISON_PAIRS, \
+    TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, gap_status, measure_reasons, \
     tracking_signals
 from pmkit.calc.budget import Budget, BudgetEntry, DistributionRow, MoneyLine, Resource, \
     compute_budget
@@ -25,6 +26,7 @@ from pmkit.io.findings import Finding, Severity
 from pmkit.io.loader import LoadedProject
 from pmkit.io.workbook import as_date, as_number
 from pmkit.model.schema import BUDGET_LOG, DELIVERABLES, EVENTS, RESOURCES, WBS
+from pmkit.model.affects import add_affects
 from pmkit.report.emit import header, validation_block
 
 MONEY_DP, PCT_DP, HOURS_DP = 2, 6, 2
@@ -64,7 +66,8 @@ BUDGET_VALUE_KEYS = (
     "total_budget", "budget_log_envelope", "planned", "planned_hours", "contingency",
     "planned_with_contingency", "headroom", "actual", "committed", "consumed", "remaining",
     "forecast_rows_total", "actual_by_class", "distribution_by_type", "distribution_by_resource",
-    "reconciliation", "reconciliation_reason", "basis")
+    "reconciliation", "reconciliation_reason", "planned_pct_of_total",
+    "planned_with_contingency_pct_of_total", "planned_pct_reason", "basis")
 
 
 def _blocked(reason: str, found: list[Finding], keys: tuple[str, ...]) -> dict[str, Any]:
@@ -99,7 +102,20 @@ def project_block(p: LoadedProject, as_of: date | None, currency: str | None,
         "contingency_pct": frac(ov.get("contingency_pct")),
         "currency": currency, "currency_source": currency_source,
         "currency_reason": None if currency else "NOT_SET",
+        "time_elapsed_pct": frac(_time_elapsed(start, end, as_of)),
+        "time_elapsed_pct_periods": frac(periods_elapsed / periods_total)
+        if periods_elapsed is not None and periods_total else None,
+        "time_elapsed_reason": None if _time_elapsed(start, end, as_of) is not None else (
+            "NO_AS_OF" if as_of is None else "NO_PERIODS"),
     }
+
+
+def _time_elapsed(start: date | None, end: date | None, as_of: date | None) -> float | None:
+    """Share of the project's calendar days elapsed at as_of, both ends inclusive, in 0..1."""
+    if not (start and end and as_of) or end < start:
+        return None
+    days = (end - start).days + 1
+    return min(max((as_of - start).days + 1, 0), days) / days
 
 
 def _dist(row: DistributionRow, key_name: str) -> dict[str, Any]:
@@ -167,6 +183,10 @@ def budget_block(p: LoadedProject, as_of: date | None) -> dict[str, Any]:
             "drift_actuals_only": money(rec.drift_actuals_only),
         },
         "reconciliation_reason": None if rec else "NO_REPORTED_BALANCE",
+        "planned_pct_of_total": frac(b.planned / b.total_budget) if b.total_budget else None,
+        "planned_with_contingency_pct_of_total":
+            frac(b.planned_with_contingency / b.total_budget) if b.total_budget else None,
+        "planned_pct_reason": None if b.total_budget else "NO_BUDGET",
         "basis": {
             "as_of": as_of.isoformat() if as_of else None,
             "envelope_source": "Overview Total budget",
@@ -175,6 +195,8 @@ def budget_block(p: LoadedProject, as_of: date | None) -> dict[str, Any]:
                          "consumed": ["Actual", "Committed"], "forecast_rows_total": ["Forecast"]},
             "remaining": "total_budget - consumed",
             "headroom": "total_budget - planned - contingency",
+            "planned_pct_of_total": "planned / total_budget; "
+                                    "planned_with_contingency_pct_of_total adds contingency",
             "lines_after_as_of_excluded": b.lines_after_as_of,
             "no_resource_row": "Actual and committed lines without a known resource "
                                "(project-level classes, unknown employees) are grouped in the row "
@@ -220,15 +242,15 @@ def burn_block(project: dict[str, Any], budget: dict[str, Any]) -> dict[str, Any
 
 
 ACTUAL_BURN_KEYS = ("trailing_n", "actual_to_date", "committed_to_date", "consumed_to_date",
-                    "actual_before_t1", "actual_undated", "periods_elapsed",
+                    "actual_before_start", "actual_undated", "periods_elapsed",
                     "actual_linear_per_period", "actual_linear_reason",
                     "actual_trailing_per_period", "actual_trailing_reason",
                     "vs_required_linear", "vs_required_to_go", "series", "basis")
 
 
 def actual_burn_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, Any],
-                      burn: dict[str, Any], as_of: date | None, trailing_n: int = 3
-                      ) -> dict[str, Any]:
+                      burn: dict[str, Any], as_of: date | None, trailing_n: int = 3,
+                      tolerance: float = 0.10) -> dict[str, Any]:
     """Exercise 5. Same inputs as the budget, so the same gating."""
     if not budget["available"]:
         d = {"available": False, "reason": budget["reason"],
@@ -236,40 +258,71 @@ def actual_burn_block(p: LoadedProject, project: dict[str, Any], budget: dict[st
         d.update({k: None for k in ACTUAL_BURN_KEYS})
         return d
     cal = p.validation.calendar
+    ov = p.validation.overview
     planned: dict[int, float] = {}
     for a in p.validation.allocations:
         for n, c in a.cost_by_period.items():
             planned[n] = planned.get(n, 0.0) + c
-    lines = [BurnLine(a.line.date, a.period, a.line.status, a.amount) for a in p.actuals.lines]
+    lines = [BurnLine(a.line.date, a.period, a.line.status, a.amount) for a in p.actuals.lines
+             if as_of is None or a.line.date is None or a.line.date <= as_of]
+    lines_after = sum(1 for a in p.actuals.lines
+                      if as_of is not None and a.line.date is not None and a.line.date > as_of)
     elapsed_t = cal.elapsed(as_of) if cal and as_of else 0
-    end = p.validation.overview.get("end_date")
-    candidates = [max(planned, default=0), max((l.period or 0 for l in lines), default=0)]
-    if cal and end:
-        candidates.append(cal.period_of(end))
+    start_d, end_d = ov.get("start_date"), ov.get("end_date")
+    start_p = cal.period_of(start_d) if cal and start_d else 1
+    end_p = cal.period_of(end_d) if cal and end_d else None
+    dated = [l.period for l in lines if l.period is not None]
+    firsts = [start_p, min(planned, default=start_p), min(dated, default=start_p)]
+    lasts = [max(planned, default=start_p), max(dated, default=start_p)]
+    if end_p is not None:
+        lasts.append(end_p)
     if cal and as_of:
-        candidates.append(min(cal.period_of(as_of), cal.period_of(end)) if end else cal.period_of(as_of))
-    ab = actual_burn(lines, planned, elapsed_t, project["periods_elapsed"], max(candidates),
-                     as_of, trailing_n, cal.period_of(as_of) if cal and as_of else None)
+        cur = cal.period_of(as_of)
+        lasts.append(min(cur, end_p) if end_p is not None else cur)
+    ab = actual_burn(lines, planned, elapsed_t, project["periods_elapsed"], max(lasts),
+                     as_of, trailing_n, cal.period_of(as_of) if cal and as_of else None,
+                     first_period=min(firsts))
+    ab.lines_after_as_of = lines_after
     start = lambda n: cal.start(n).isoformat() if cal else None  # noqa: E731
+    n_t = max(p.validation.t_columns, default=0)
 
     def vs(rate, required):
-        diff, pct, state = variance(rate, required)
+        diff, pct, state = variance(rate, required, tolerance)
         return {"actual_per_period": money(rate), "required_per_period": required,
                 "difference": money(diff), "difference_pct": frac(pct), "state": state}
 
+    total, periods_total = budget["total_budget"], project["periods_total"]
+    linear = burn["required_linear_per_period"]
+    to_go = burn["required_to_go_per_period"]
+    elapsed_pp = project["periods_elapsed"]
+    consumed = ab.actual_to_date + ab.committed_to_date
     prev = None
     series = []
+    cum_req = 0.0
     for r in ab.series:
+        pp = r.period - start_p + 1
+        in_project = periods_total is not None and 1 <= pp <= periods_total
+        req = linear if in_project and linear is not None else 0.0
+        cum_req += req
+        if (to_go is None or elapsed_pp is None or periods_total is None
+                or not elapsed_pp <= pp <= periods_total):
+            cum_to_go = None
+        else:
+            cum_to_go = consumed + to_go * (pp - elapsed_pp)
         change = None if prev is None or r.in_future else r.actual - prev
         series.append({
-            "period": r.period, "period_start": start(r.period),
+            "period": r.period, "project_period": pp, "period_start": start(r.period),
+            "in_project": in_project, "in_plan": 1 <= r.period <= n_t,
             "complete": r.complete, "in_future": r.in_future,
             "planned": money(r.planned), "actual": money(r.actual),
             "committed": money(r.committed),
+            "required": money(req),
             "actual_change": money(change),
             "actual_change_pct": frac(change / prev) if change is not None and prev else None,
             "cum_planned": money(r.cum_planned), "cum_actual": money(r.cum_actual),
             "cum_consumed": money(r.cum_consumed),
+            "cum_required": money(cum_req if linear is not None else None),
+            "cum_required_to_go": money(cum_to_go),
         })
         if not r.in_future:
             prev = r.actual
@@ -278,34 +331,45 @@ def actual_burn_block(p: LoadedProject, project: dict[str, Any], budget: dict[st
         "trailing_n": trailing_n,
         "actual_to_date": money(ab.actual_to_date),
         "committed_to_date": money(ab.committed_to_date),
-        "consumed_to_date": money(ab.actual_to_date + ab.committed_to_date),
-        "actual_before_t1": money(ab.before_t1), "actual_undated": money(ab.undated),
+        "consumed_to_date": money(consumed),
+        "actual_before_start": money(ab.before_start), "actual_undated": money(ab.undated),
         "periods_elapsed": ab.periods_elapsed,
         "actual_linear_per_period": money(ab.linear_rate),
         "actual_linear_reason": ab.linear_reason,
         "actual_trailing_per_period": money(ab.trailing_rate),
         "actual_trailing_reason": ab.trailing_reason,
-        "vs_required_linear": vs(ab.linear_rate, burn["required_linear_per_period"]),
-        "vs_required_to_go": vs(ab.trailing_rate, burn["required_to_go_per_period"]),
+        "vs_required_linear": vs(ab.linear_rate, linear),
+        "vs_required_to_go": vs(ab.trailing_rate, to_go),
         "series": series,
         "basis": {
             "as_of": as_of.isoformat() if as_of else None,
             "rates": "Actual lines only: Committed consumes budget but does not raise the rate",
             "actual_linear_per_period": "actual to date / periods elapsed (whole project periods)",
-            "actual_trailing_per_period": "actual in the last trailing_n complete T periods / "
+            "actual_trailing_per_period": "actual in the last trailing_n complete periods / "
                                           "trailing_n",
             "vs_required_linear": "actual linear rate against required_linear_per_period",
             "vs_required_to_go": "trailing rate (the current pace) against "
                                  "required_to_go_per_period (the pace needed from now)",
-            "state": "over / under / on; difference = actual - required; difference_pct = "
-                     "actual / required - 1",
-            "series": "per T period: planned (Resource map), actual and committed (by line "
-                      "date); cum_consumed = cumulative actual + committed. complete = the "
-                      "period ended by as_of; in_future = it starts after as_of. The current "
-                      "period is partial",
+            "state": "on when the actual rate is within state_tolerance of required "
+                     "(|actual / required - 1| <= state_tolerance), else over or under; "
+                     "difference = actual - required",
+            "state_tolerance": tolerance,
+            "series": "every period from the project's first to its last, extended to cover "
+                      "any plan or actual outside those dates. period = T number (0 or below "
+                      "before T1); project_period = 1 for the period holding the Start date "
+                      "(the count of periods_elapsed); in_project = between Start and End; "
+                      "in_plan = covered by the T columns. planned from the Resource map, "
+                      "actual and committed by line date; cum_consumed = cumulative actual + "
+                      "committed. complete = ended by as_of; in_future = starts after as_of",
+            "required": "required_linear_per_period in every project period, 0 outside; "
+                        "cum_required reaches total_budget in the last project period",
+            "cum_required_to_go": "from the period at periods_elapsed: consumed to date + "
+                                  "required_to_go_per_period x project periods since; null "
+                                  "before. Reaches total_budget at the end date",
             "actual_change": "actual minus the previous period's actual; null for the first "
                              "period and future periods",
-            "actual_before_t1": "dated before T1; included in cum_actual from the first period",
+            "actual_before_start": "dated before the series' first period; included in "
+                                   "cum_actual from the first period",
             "actual_undated": "no date; in the totals, not in the series",
             "lines_after_as_of_excluded": ab.lines_after_as_of,
         },
@@ -405,14 +469,34 @@ PROGRESS_VALUE_KEYS = (
     "effort_progress_people", "schedule_progress", "unweighted_mean_pct", "cpi", "cpi_tasks_only",
     "earned_value", "actual_cost", "actual_cost_on_tasks", "consumed", "planned_hours",
     "actual_hours", "planned_hours_people", "actual_hours_people", "excluded_tasks", "tasks",
-    "basis")
+    "budget_progress_actual", "budget_progress_committed", "budget_progress_committed_stale",
+    "budget_progress_reason", "value_progress_reason", "effort_progress_reason",
+    "effort_progress_people_reason", "schedule_progress_reason", "cpi_reason",
+    "cpi_tasks_only_reason", "comparisons", "basis")
 
 
 def _r(x: float | None, dp: int) -> float | None:
     return None if x is None else round(x, dp)
 
 
-def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclude"
+def _stale_committed(p: LoadedProject, as_of: date | None) -> float:
+    """Committed amounts on references flagged COMMITMENT_STALE."""
+    stale = [f for f in p.findings if f.code == "COMMITMENT_STALE"]
+    refs = {str(f.value) for f in stale if f.value is not None}
+    rows = {f.row for f in stale}
+    total = 0.0
+    for a in p.actuals.lines:
+        ln = a.line
+        if ln.status != "Committed" or (as_of and ln.date and ln.date > as_of):
+            continue
+        if (ln.reference and str(ln.reference) in refs) or (
+                not ln.reference and ln.sheet == "Costs" and ln.row in rows):
+            total += a.amount
+    return total
+
+
+def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclude",
+                   on_track: float = COMPARISON_ON_TRACK, breach: float = COMPARISON_BREACH
                    ) -> tuple[dict[str, Any], list[Finding]]:
     """Exercise 6. Returns the block and the tautology-check findings (warnings)."""
     ov = p.validation.overview
@@ -463,18 +547,44 @@ def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclu
             "cpi": _r(t.cpi, 4),
             "cpi_reason": None if t.cpi is not None else (
                 "NOT_ASSESSED" if t.earned_value is None else "NO_ACTUAL_COST"),
+            "budget_progress": frac((t.actual_cost + t.committed) / t.planned_cost)
+            if t.planned_cost else None,
+            "budget_progress_reason": None if t.planned_cost else "NO_PLANNED_COST",
         }
+
+    reasons = measure_reasons(pr)
+    measures = {"value": pr.value_progress, "budget": pr.budget_progress,
+                "effort": pr.effort_progress, "schedule": pr.schedule_progress}
+    comparisons = []
+    for a_, b_, independent, meaning in COMPARISON_PAIRS:
+        va, vb = measures[a_], measures[b_]
+        gap = None if va is None or vb is None else va - vb
+        comparisons.append({
+            "pair": f"{a_}-{b_}", "a": f"{a_}_progress", "b": f"{b_}_progress",
+            "gap_pct": frac(gap), "status": gap_status(gap, on_track, breach),
+            "reason": None if gap is not None else (reasons[f"{a_}_progress"]
+                                                     or reasons[f"{b_}_progress"]),
+            "independent": independent, "meaning": meaning,
+        })
+    tb = ov["total_budget"]
+    committed = pr.consumed - pr.actual_cost
+    stale = _stale_committed(p, as_of)
 
     block = {
         "available": True, "reason": None, "blocking_findings": [],
         "weighting": "cost", "blank_pct": blank_pct,
         "budget_progress": frac(pr.budget_progress),
+        "budget_progress_actual": frac(pr.actual_cost / tb) if tb else None,
+        "budget_progress_committed": frac(committed / tb) if tb else None,
+        "budget_progress_committed_stale": frac(stale / tb) if tb else None,
         "value_progress": frac(pr.value_progress),
         "effort_progress": frac(pr.effort_progress),
         "effort_progress_people": frac(pr.effort_progress_people),
         "schedule_progress": frac(pr.schedule_progress),
         "unweighted_mean_pct": frac(pr.unweighted_mean_pct),
         "cpi": _r(pr.cpi, 4), "cpi_tasks_only": _r(pr.cpi_tasks_only, 4),
+        **{f"{k}_reason": v for k, v in reasons.items()},
+        "comparisons": comparisons,
         "earned_value": money(pr.earned_value),
         "actual_cost": money(pr.actual_cost),
         "actual_cost_on_tasks": money(pr.actual_cost_on_tasks),
@@ -491,7 +601,18 @@ def progress_block(p: LoadedProject, as_of: date | None, blank_pct: str = "exclu
                                   "% Complete in WBS (value, schedule). Value and schedule share "
                                   "an input; their agreement is not corroboration. The "
                                   "informative comparisons are value vs budget and value vs effort.",
-            "budget_progress": "(Actual + Committed, all lines) / Overview Total budget",
+            "budget_progress": "(Actual + Committed, all lines) / Overview Total budget; "
+                               "budget_progress_actual and _committed split it; "
+                               "_committed_stale is the part on commitments flagged "
+                               "COMMITMENT_STALE",
+            "reasons": "<measure>_reason says why a measure is null; null when it has a value",
+            "comparisons": "gap_pct = a - b in fraction points (value - budget < 0: money "
+                           "ahead of value). status is symmetric on |gap|: on_track up to "
+                           f"{on_track:g}, attention up to {breach:g}, breach above. "
+                           "independent = false when both measures rest on % Complete",
+            "comparison_thresholds": {"on_track": on_track, "breach": breach},
+            "task_budget_progress": "(task actual + committed) / task planned cost; task "
+                                    "costs only, project-level classes stay out",
             "value_progress": "sum(pct x planned_cost) / sum(planned_cost), over assessed tasks",
             "effort_progress": "Actual hours, every hourly resource (people and equipment) / "
                                "planned hours from the Resource map; effort_progress_people "
@@ -762,7 +883,7 @@ def forecast_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, 
                       if trailing_n > 0 and elapsed_t >= trailing_n else None)
     first = next((r["period"] for r in actual["series"] if r["actual"] > 0), None)
     with_actuals = 0 if first is None else max(elapsed_t - first + 1, 0)
-    if actual["actual_before_t1"]:
+    if actual["actual_before_start"]:
         with_actuals = max(with_actuals, elapsed_t)
     ph = progress["planned_hours"]
     inp = ForecastInputs(
@@ -854,7 +975,10 @@ def forecast_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, 
 
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
                      blank_pct: str = "exclude", due_soon_days: int = 30,
-                     trailing_n: int = 3, with_crosscheck: bool = True) -> dict[str, Any]:
+                     trailing_n: int = 3, with_crosscheck: bool = True,
+                     burn_tolerance: float = 0.10,
+                     comparison_on_track: float = COMPARISON_ON_TRACK,
+                     comparison_breach: float = COMPARISON_BREACH) -> dict[str, Any]:
     ov = p.validation.overview
     as_of = as_of_cli or ov.get("report_date")
     if ov.get("currency"):
@@ -865,13 +989,14 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
         currency, source = None, None
     doc = header(p.path, p.workbook.sha256, as_of, "cli" if as_of_cli else "report_date")
     doc["project"] = project_block(p, as_of, currency, source)
-    progress, extra = progress_block(p, as_of, blank_pct)
+    progress, extra = progress_block(p, as_of, blank_pct, comparison_on_track,
+                                     comparison_breach)
     doc["validation"] = validation_block(sorted(
         p.findings + extra, key=lambda f: (f.severity.rank, f.sheet or "", f.row or 0)))
     doc["budget"] = budget_block(p, as_of)
     doc["burn"] = burn_block(doc["project"], doc["budget"])
     doc["actual_burn"] = actual_burn_block(p, doc["project"], doc["budget"], doc["burn"], as_of,
-                                           trailing_n)
+                                           trailing_n, burn_tolerance)
     doc["capacity"] = capacity_block(p)
     doc["progress"] = progress
     doc["required_capacity"] = required_capacity_block(p, doc["project"], doc["budget"],
@@ -887,10 +1012,12 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
         report_date = ov.get("report_date")
         at_report = doc if as_of == report_date else project_document(
             p, report_date, currency_cfg, blank_pct, due_soon_days, trailing_n,
-            with_crosscheck=False)
+            with_crosscheck=False, burn_tolerance=burn_tolerance,
+            comparison_on_track=comparison_on_track, comparison_breach=comparison_breach)
         doc["crosscheck"], cc_findings = crosscheck(p, at_report)
         if cc_findings:
             doc["validation"] = validation_block(sorted(
                 p.findings + extra + cc_findings,
                 key=lambda f: (f.severity.rank, f.sheet or "", f.row or 0)))
+    add_affects(doc)
     return doc

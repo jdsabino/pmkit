@@ -20,6 +20,9 @@ class Config:
     trailing_periods: int = 3                 # trailing-N burn rate (exercise 5)
     due_soon_days: int = 30                   # matches the template's Flag formula
     commitment_stale_days: int = 90
+    burn_tolerance: float = 0.10              # "on" band for burn rate state, fraction of required
+    comparison_on_track: float = 0.05         # progress comparisons: |gap| up to this is on_track
+    comparison_breach: float = 0.15           # above this is breach; between is attention
     workbooks: tuple[Path, ...] = field(default_factory=tuple)  # explicit list overrides discovery
 
 
@@ -45,5 +48,8 @@ def load_config(path: Path | None) -> Config:
         trailing_periods=int(data.get("trailing_periods", 3)),
         due_soon_days=int(data.get("due_soon_days", 30)),
         commitment_stale_days=int(data.get("commitment_stale_days", 90)),
+        burn_tolerance=float(data.get("burn_tolerance", 0.10)),
+        comparison_on_track=float(data.get("comparison_on_track", 0.05)),
+        comparison_breach=float(data.get("comparison_breach", 0.15)),
         workbooks=tuple((base / w).resolve() for w in data.get("workbooks", [])),
     )

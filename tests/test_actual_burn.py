@@ -54,14 +54,14 @@ def test_empty_ledger_is_null_with_reason():
     assert len(r.series) == 6
 
 
-def test_before_t1_undated_and_after_as_of():
+def test_before_start_undated_and_after_as_of():
     lines = [BurnLine(date(2025, 12, 20), 0, "Actual", 100),
              BurnLine(None, None, "Actual", 50),
              BurnLine(date(2026, 1, 10), 1, "Actual", 200),
              BurnLine(date(2026, 5, 1), 5, "Actual", 999)]
     r = actual_burn(lines, {}, 2, 2, 3, date(2026, 2, 28))
-    assert (r.before_t1, r.undated, r.actual_to_date, r.lines_after_as_of) == (100, 50, 350, 1)
-    assert r.series[0].cum_actual == 300               # before-T1 enters the first cumulative
+    assert (r.before_start, r.undated, r.actual_to_date, r.lines_after_as_of) == (100, 50, 350, 1)
+    assert r.series[0].cum_actual == 300               # before the first row enters the first cumulative
     assert r.linear_rate == 175
 
 
