@@ -854,7 +854,7 @@ def forecast_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, 
 
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
                      blank_pct: str = "exclude", due_soon_days: int = 30,
-                     trailing_n: int = 3) -> dict[str, Any]:
+                     trailing_n: int = 3, with_crosscheck: bool = True) -> dict[str, Any]:
     ov = p.validation.overview
     as_of = as_of_cli or ov.get("report_date")
     if ov.get("currency"):
@@ -882,4 +882,15 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["deliverables"] = deliverables_block(p, as_of, due_soon_days)
     doc["events"] = events_block(p, as_of)
     doc["calendar"] = calendar_block(p, doc["deliverables"], doc["events"], as_of, due_soon_days)
+    if with_crosscheck:
+        from pmkit.report.crosscheck import crosscheck
+        report_date = ov.get("report_date")
+        at_report = doc if as_of == report_date else project_document(
+            p, report_date, currency_cfg, blank_pct, due_soon_days, trailing_n,
+            with_crosscheck=False)
+        doc["crosscheck"], cc_findings = crosscheck(p, at_report)
+        if cc_findings:
+            doc["validation"] = validation_block(sorted(
+                p.findings + extra + cc_findings,
+                key=lambda f: (f.severity.rank, f.sheet or "", f.row or 0)))
     return doc

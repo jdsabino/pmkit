@@ -260,3 +260,34 @@ EV has reached. `at_periods` is the time elapsed, counting the current period by
 reaches BAC, and `ieac_t_periods` = planned duration ÷ SPI(t). `forecast_completion_date` is
 that many periods after the start of T1. The block is blocked when `budget`, `progress` or
 `actual_burn` is blocked.
+
+## `crosscheck` (Excel's cached values)
+
+pmkit never takes Excel's formula results as inputs. This block compares them with pmkit's own
+figures, which are recomputed at the workbook's Report date (`as_of` here). That is the date
+Excel's formulas use, whatever `--as-of` is. The cells checked are:
+
+- **WBS:** Duration, Planned and Actual Hours, Planned and Actual Cost, Committed, Earned Value
+- **Resource map:** Planned Hours, Planned Cost, Periods Used, Capacity FTE
+- **Deliverables:** Due Date, Variance, Days to Due, Flag
+- **Events:** Project, Days to Event
+- **Overview:** the computed plan, consumption, progress and deliverable cells, found by their labels
+
+`summary` counts each check as `match`, `explained`, `mismatch` or `missing_cache`. `items[]`
+lists every check that is not a match, with `sheet`, `row`, `id`, `field`, both values and
+`explanation`. `explanations` maps each explanation code to its text:
+
+| Code | Why the numbers differ |
+| --- | --- |
+| `INCLUSIVE_DURATION` | pmkit counts End − Start + 1 days; the workbook omits the + 1 |
+| `ACTUALS_FROM_EXPORT` | pmkit reads raw-actuals and assigns lines to tasks; Excel sums the Costs sheet |
+| `LINES_AFTER_REPORT_DATE` | Excel sums every Costs row; pmkit leaves out lines dated after the Report date |
+| `BLANK_PCT_EXCLUDED` | a blank % Complete is not assessed in pmkit |
+| `EXCEL_ZERO_DATE` | a deliverable with no date is read by the workbook's formulas as day 0, so Excel shows it OVERDUE |
+| `CANCELLED_FLAG` | pmkit flags a cancelled deliverable CANCELLED; Excel shows OVERDUE |
+
+Each unexplained difference adds a `CROSSCHECK_MISMATCH` warning to `validation`, with its
+sheet, row and field. If a table's always-filled formula columns are blank on every row, the
+workbook was saved without calculated values (for example by a script). That case adds one
+`STALE_OR_MISSING_CACHE` warning for the sheet, and its cells count as `missing_cache`, not as
+mismatches. Neither warning changes pmkit's own figures.
