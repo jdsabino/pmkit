@@ -20,7 +20,8 @@
     "events",
     "calendar",
     "actual_burn",
-    "forecast"
+    "forecast",
+    "crosscheck"
   ],
   "properties": {
     "schema_version": {
@@ -89,6 +90,9 @@
     },
     "forecast": {
       "$ref": "#/$defs/forecast"
+    },
+    "crosscheck": {
+      "$ref": "#/$defs/crosscheck"
     }
   },
   "$defs": {
@@ -2637,6 +2641,146 @@
             "object",
             "null"
           ]
+        }
+      }
+    },
+    "crosscheck_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sheet",
+        "row",
+        "id",
+        "field",
+        "excel",
+        "pmkit",
+        "status",
+        "explanation"
+      ],
+      "properties": {
+        "sheet": {
+          "type": "string"
+        },
+        "row": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "excel": {},
+        "pmkit": {},
+        "status": {
+          "enum": [
+            "explained",
+            "mismatch",
+            "missing_cache"
+          ]
+        },
+        "explanation": {
+          "enum": [
+            "INCLUSIVE_DURATION",
+            "ACTUALS_FROM_EXPORT",
+            "LINES_AFTER_REPORT_DATE",
+            "BLANK_PCT_EXCLUDED",
+            "EXCEL_ZERO_DATE",
+            "CANCELLED_FLAG",
+            null
+          ]
+        }
+      }
+    },
+    "crosscheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "reason",
+        "as_of",
+        "summary",
+        "items",
+        "explanations"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "NO_REPORT_DATE"
+              ]
+            }
+          ]
+        },
+        "as_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "checked",
+                "match",
+                "explained",
+                "mismatch",
+                "missing_cache"
+              ],
+              "properties": {
+                "checked": {
+                  "type": "integer"
+                },
+                "match": {
+                  "type": "integer"
+                },
+                "explained": {
+                  "type": "integer"
+                },
+                "mismatch": {
+                  "type": "integer"
+                },
+                "missing_cache": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "items": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/crosscheck_item"
+          }
+        },
+        "explanations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     }

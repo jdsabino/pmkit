@@ -81,3 +81,8 @@ Forecasting (exercise 7) shows three estimates at completion side by side: remai
 CPI-based and spend curve, each with its assumptions. The headline is the remaining plan until
 CPI is mature (3 periods of actuals and 50% value progress), then CPI-based. The completion
 date comes from Earned Schedule.
+
+Every project document also carries a `crosscheck` block. It compares pmkit's figures with
+the values Excel shows, at the workbook's Report date, and explains the known differences,
+such as inclusive task durations. Any other difference becomes a `CROSSCHECK_MISMATCH`
+warning. A workbook saved without recalculation gets a `STALE_OR_MISSING_CACHE` warning.
