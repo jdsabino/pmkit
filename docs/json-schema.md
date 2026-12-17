@@ -231,3 +231,32 @@ Each `vs_*` has `actual_per_period`, `required_per_period`, `difference` (actual
 `difference_pct` (actual ÷ required − 1) and `state` (`over`, `under` or `on`). Actuals dated
 before T1 enter `cum_actual` from the first period (`actual_before_t1`); undated actuals count in
 the totals only (`actual_undated`). Shares the budget's gating.
+
+## `forecast` (exercise 7)
+
+Three cost methods shown side by side and never averaged (decision 4.2). BAC is the planned
+cost; AC is every Actual line; EV is `progress.earned_value`.
+
+| Method | EAC | Refused when |
+| --- | --- | --- |
+| `remaining_plan` | AC + (BAC − EV) | never |
+| `cpi_based` | AC + (BAC − EV) ÷ CPI | CPI is null (`NO_ACTUAL_COST`) |
+| `curve` | AC + trailing actual rate × periods remaining | fewer than 6 periods of actuals (`INSUFFICIENT_HISTORY`) |
+
+Every ETC is at least the open commitments (`etc_floored_at_commitments`), because a PO already
+raised gets paid whatever the method says. Each method also gives `vac` (BAC − EAC),
+`vac_envelope` (total budget − EAC), `hours_to_complete`, `implied_fte_to_complete` (people
+share of those hours over the remaining periods), `assumptions[]` and `subjective_inputs[]`
+(% Complete for the two EV-based methods).
+
+`headline_method` is `remaining_plan` until CPI is mature, meaning at least 3 periods of actuals
+and value progress of 0.5 or more; after that it is `cpi_based`. `eac`, `etc` and `vac` at
+block level are the headline method's. `confidence` is `low` until CPI is mature and `medium`
+after that.
+
+`earned_schedule` (Lipke 2003): `es_periods` is the point in the plan's time-phased value that
+EV has reached. `at_periods` is the time elapsed, counting the current period by days.
+`spi_t` = ES ÷ AT, `planned_duration_periods` is the number of periods until planned value
+reaches BAC, and `ieac_t_periods` = planned duration ÷ SPI(t). `forecast_completion_date` is
+that many periods after the start of T1. The block is blocked when `budget`, `progress` or
+`actual_burn` is blocked.

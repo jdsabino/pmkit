@@ -13,6 +13,8 @@ from pmkit.calc.actual_burn import BurnLine, actual_burn, variance
 from pmkit.calc.burn import required_burn
 from pmkit.calc.calendar import DeliverableInput, EventInput, calendar, days_to, due_date, \
     flag, variance_days
+from pmkit.calc.forecast import CURVE_MIN_PERIODS, MATURE_PERIODS, MATURE_VALUE, \
+    ForecastInputs, earned_schedule, forecast_methods
 from pmkit.calc.capacity import CapacityResource, compute_capacity
 from pmkit.calc.required_capacity import RequiredSlice, required_capacity
 from pmkit.calc.progress import TRACK_TOLERANCE, LedgerLine, TaskInput, compute_progress, \
@@ -709,6 +711,147 @@ def calendar_block(p: LoadedProject, deliverables: dict[str, Any], events: dict[
     }
 
 
+FORECAST_KEYS = ("headline_method", "headline_reason", "confidence", "bac", "total_budget",
+                 "actual_cost", "earned_value", "open_commitments", "eac", "etc", "vac",
+                 "methods", "earned_schedule", "forecast_completion_date",
+                 "completion_reason", "basis")
+
+
+def _date_at(cal, periods: float):
+    """The date ``periods`` (fractional) after the start of T1, as the last day reached."""
+    from datetime import timedelta
+    import math
+    n = math.floor(periods)
+    frac_ = periods - n
+    if frac_ < 1e-9:
+        return cal.end(n) if n >= 1 else cal.start(1)
+    start, end = cal.start(n + 1), cal.end(n + 1)
+    return start + timedelta(days=round(frac_ * ((end - start).days + 1)) - 1)
+
+
+def forecast_block(p: LoadedProject, project: dict[str, Any], budget: dict[str, Any],
+                   burn: dict[str, Any], progress: dict[str, Any], actual: dict[str, Any],
+                   capacity: dict[str, Any], as_of: date | None, trailing_n: int = 3
+                   ) -> dict[str, Any]:
+    """Exercise 7. Needs the budget, progress and actual burn blocks."""
+    if not (budget["available"] and progress["available"] and actual["available"]):
+        seen, found = set(), []
+        for b in (budget, progress):
+            for f in b["blocking_findings"]:
+                key = tuple(f.values())
+                if key not in seen:
+                    seen.add(key)
+                    found.append(f)
+        d = {"available": False, "reason": "VALIDATION_ERROR", "blocking_findings": found}
+        d.update({k: None for k in FORECAST_KEYS})
+        return d
+    cal = p.validation.calendar
+    elapsed_t = cal.elapsed(as_of) if cal and as_of else 0
+
+    earned_hours = 0.0
+    for t in progress["tasks"]:
+        if t["earned_value"] is not None:
+            earned_hours += (t["pct_complete"] or 0.0) * t["planned_hours"]
+    hours_by_period: dict[int, float] = {}
+    for a in p.actuals.lines:
+        if (a.line.status == "Actual" and a.period and a.hours
+                and (as_of is None or a.line.date is None or a.line.date <= as_of)):
+            hours_by_period[a.period] = hours_by_period.get(a.period, 0.0) + a.hours
+    trailing_hours = (sum(h for n, h in hours_by_period.items()
+                          if elapsed_t - trailing_n < n <= elapsed_t) / trailing_n
+                      if trailing_n > 0 and elapsed_t >= trailing_n else None)
+    first = next((r["period"] for r in actual["series"] if r["actual"] > 0), None)
+    with_actuals = 0 if first is None else max(elapsed_t - first + 1, 0)
+    if actual["actual_before_t1"]:
+        with_actuals = max(with_actuals, elapsed_t)
+    ph = progress["planned_hours"]
+    inp = ForecastInputs(
+        bac=budget["planned"], total_budget=budget["total_budget"],
+        ac=progress["actual_cost"], ev=progress["earned_value"],
+        open_commitments=progress["consumed"] - progress["actual_cost"],
+        cpi=progress["cpi"], value_progress=progress["value_progress"],
+        trailing_rate=actual["actual_trailing_per_period"], periods_with_actuals=with_actuals,
+        periods_remaining=burn["periods_remaining"], planned_hours=ph,
+        earned_hours=earned_hours, actual_hours=progress["actual_hours"],
+        trailing_hours_rate=trailing_hours,
+        people_share=progress["planned_hours_people"] / ph if ph else None,
+        period_hours=capacity["period_hours"] if capacity["available"] else None)
+    methods, headline, confidence = forecast_methods(inp)
+
+    pv: dict[int, float] = {}
+    for a in p.validation.allocations:
+        for n, c in a.cost_by_period.items():
+            pv[n] = pv.get(n, 0.0) + c
+    at = None
+    if cal and as_of:
+        cur = cal.period_of(as_of)
+        if cur >= 1:
+            s0, e0 = cal.start(cur), cal.end(cur)
+            at = (cur - 1) + ((as_of - s0).days + 1) / ((e0 - s0).days + 1)
+        else:
+            at = 0.0
+    es = earned_schedule(pv, inp.ev, at)
+    completion = _date_at(cal, es.ieac_t) if cal and es.ieac_t else None
+
+    f2 = lambda x: None if x is None else round(x, 2)  # noqa: E731
+    f3 = lambda x: None if x is None else round(x, 3)  # noqa: E731
+    by_name = {m.name: m for m in methods}
+    head = by_name[headline]
+    return {
+        "available": True, "reason": None, "blocking_findings": [],
+        "headline_method": headline,
+        "headline_reason": ("CPI is mature: at least {} periods of actuals and value progress "
+                            "of at least {}".format(MATURE_PERIODS, MATURE_VALUE)
+                            if headline == "cpi_based" else
+                            "CPI is not mature yet (fewer than {} periods of actuals or value "
+                            "progress below {}), so the remaining plan is the headline"
+                            .format(MATURE_PERIODS, MATURE_VALUE)),
+        "confidence": confidence,
+        "bac": money(inp.bac), "total_budget": money(inp.total_budget),
+        "actual_cost": money(inp.ac), "earned_value": money(inp.ev),
+        "open_commitments": money(inp.open_commitments),
+        "eac": money(head.eac), "etc": money(head.etc), "vac": money(head.vac),
+        "methods": [{
+            "method": m.name, "eac": money(m.eac), "etc": money(m.etc),
+            "etc_floored_at_commitments": m.etc_floored,
+            "vac": money(m.vac), "vac_envelope": money(m.vac_envelope),
+            "hours_to_complete": f2(m.hours_to_complete),
+            "implied_fte_to_complete": f3(m.implied_fte_to_complete),
+            "refused_reason": m.refused_reason, "assumptions": m.assumptions,
+            "subjective_inputs": m.subjective_inputs,
+        } for m in methods],
+        "earned_schedule": {
+            "es_periods": f3(es.es), "at_periods": f3(es.at), "spi_t": f3(es.spi_t),
+            "planned_duration_periods": es.planned_duration,
+            "ieac_t_periods": f3(es.ieac_t), "reason": es.reason,
+        },
+        "forecast_completion_date": completion.isoformat() if completion else None,
+        "completion_reason": None if completion else (es.reason or "NO_AS_OF"),
+        "basis": {
+            "as_of": as_of.isoformat() if as_of else None,
+            "bac": "planned cost from the Resource map (the envelope is total_budget)",
+            "actual_cost": "every Actual line, as in progress.cpi",
+            "earned_value": "progress.earned_value (cost-weighted % Complete; "
+                            "rests on the subjective % Complete)",
+            "etc_floor": "every ETC is at least the open commitments: a PO already raised is "
+                         "paid whatever the method says",
+            "vac": "bac - eac; vac_envelope = total_budget - eac",
+            "headline": "remaining_plan until CPI is mature, then cpi_based (decision 4.2); "
+                        "the methods are shown side by side and never averaged",
+            "curve": f"refused until {CURVE_MIN_PERIODS} periods of actuals",
+            "hours_to_complete": "remaining_plan: planned hours - earned hours (pct x planned "
+                                 "hours); cpi_based: divided by earned / actual hours; curve: "
+                                 "trailing actual hours x periods remaining",
+            "implied_fte_to_complete": "hours_to_complete x people share of planned hours / "
+                                       "(periods remaining x period_hours)",
+            "earned_schedule": "ES from the time-phased planned value (T columns); AT counts "
+                               "the current period by days elapsed; IEAC(t) = planned duration "
+                               "/ SPI(t), from the start of T1 (Lipke 2003)",
+            "confidence": "low until CPI is mature, then medium",
+        },
+    }
+
+
 def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str | None = None,
                      blank_pct: str = "exclude", due_soon_days: int = 30,
                      trailing_n: int = 3) -> dict[str, Any]:
@@ -733,6 +876,9 @@ def project_document(p: LoadedProject, as_of_cli: date | None, currency_cfg: str
     doc["progress"] = progress
     doc["required_capacity"] = required_capacity_block(p, doc["project"], doc["budget"],
                                                        doc["capacity"], as_of)
+    doc["forecast"] = forecast_block(p, doc["project"], doc["budget"], doc["burn"],
+                                     doc["progress"], doc["actual_burn"], doc["capacity"], as_of,
+                                     trailing_n)
     doc["deliverables"] = deliverables_block(p, as_of, due_soon_days)
     doc["events"] = events_block(p, as_of)
     doc["calendar"] = calendar_block(p, doc["deliverables"], doc["events"], as_of, due_soon_days)
