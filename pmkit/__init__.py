@@ -1,4 +1,4 @@
 """pmkit: read-only PM analytics over project-control workbooks."""
 
-__version__ = "0.13.0"
-SCHEMA_VERSION = "0.1"
+__version__ = "1.0.0"
+SCHEMA_VERSION = "1.0"

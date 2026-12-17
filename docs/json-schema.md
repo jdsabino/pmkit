@@ -1,7 +1,14 @@
 # pmkit JSON contract
 
-Schema version **0.1** (skeleton). Frozen at 1.0 after the portfolio phase; from then on,
-adding a field is a minor bump and renaming or removing one is a major bump.
+Schema version **1.0**, frozen on 17 Dec 2026 (pmkit 1.0.0). From here on:
+
+- **Adding a field** is a minor bump: 1.1, 1.2 and so on. A viewer built for 1.0 keeps working.
+- **Renaming or removing a field, or changing what it means**, is a major bump to 2.0.
+- `schema_version` in every document is the contract version. `pmkit_version` is the version
+  of the software that produced the document. A viewer chooses how to render by
+  `schema_version`.
+
+Documents written by pmkit before 1.0.0 all say `0.1`, even though their shapes differ.
 
 ## Conventions
 
