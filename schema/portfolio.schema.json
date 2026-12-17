@@ -353,7 +353,8 @@
         "field",
         "value",
         "message",
-        "project"
+        "project",
+        "affects"
       ],
       "properties": {
         "severity": {
@@ -393,6 +394,12 @@
             "string",
             "null"
           ]
+        },
+        "affects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false

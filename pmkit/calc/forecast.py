@@ -92,6 +92,9 @@ def cpi_based(inp: ForecastInputs) -> Method:
     if inp.cpi is None:
         m.refused_reason = "NO_ACTUAL_COST"
         return m
+    if inp.cpi <= 0:                   # cost spent, nothing earned: no efficiency to extrapolate
+        m.refused_reason = "NO_EARNED_VALUE"
+        return m
     hpi = inp.earned_hours / inp.actual_hours if inp.actual_hours else None
     hours = None if not hpi else (inp.planned_hours - inp.earned_hours) / hpi
     return _finish(m, (inp.bac - inp.ev) / inp.cpi, inp, hours)

@@ -41,7 +41,7 @@ class ActualBurn:
     series: list[SeriesRow] = field(default_factory=list)
     actual_to_date: float = 0.0
     committed_to_date: float = 0.0
-    before_t1: float = 0.0               # Actual dated before T1, in the first cumulative
+    before_start: float = 0.0            # Actual dated before the first row, in the first cumulative
     undated: float = 0.0                 # Actual lines without a date: in totals, not the series
     periods_elapsed: int | None = None
     trailing_n: int = 3
@@ -55,15 +55,18 @@ class ActualBurn:
 def actual_burn(lines: list[BurnLine], planned_by_period: dict[int, float],
                 elapsed_t: int, periods_elapsed: int | None, last_period: int,
                 as_of: date | None, trailing_n: int = 3,
-                current_period: int | None = None) -> ActualBurn:
+                current_period: int | None = None, first_period: int = 1) -> ActualBurn:
     """``elapsed_t``: whole T periods ended by as_of. ``periods_elapsed``: the project's own count
     (from its start date), the denominator of the linear rate as in exercise 2.
     ``last_period``: the last T period to show (plan end or the period holding as_of).
-    ``current_period``: the T period holding as_of; later periods are in the future."""
+    ``current_period``: the T period holding as_of; later periods are in the future.
+    ``first_period``: the first T period to show; 0 or negative reaches back before T1 (the
+    project may start before the plan's T columns do)."""
     if current_period is None:
         current_period = elapsed_t + 1
     out = ActualBurn(periods_elapsed=periods_elapsed, trailing_n=trailing_n)
-    rows = {n: SeriesRow(n, planned=planned_by_period.get(n, 0.0)) for n in range(1, last_period + 1)}
+    rows = {n: SeriesRow(n, planned=planned_by_period.get(n, 0.0))
+            for n in range(first_period, last_period + 1)}
     for l in lines:
         if as_of is not None and l.date is not None and l.date > as_of:
             out.lines_after_as_of += 1
@@ -78,9 +81,9 @@ def actual_burn(lines: list[BurnLine], planned_by_period: dict[int, float],
             if l.status == "Actual":
                 out.undated += l.amount
             continue
-        if l.period <= 0:
+        if l.period < first_period:
             if l.status == "Actual":
-                out.before_t1 += l.amount
+                out.before_start += l.amount
             continue
         row = rows.setdefault(l.period, SeriesRow(l.period, planned=planned_by_period.get(l.period, 0.0)))
         if l.status == "Actual":
@@ -88,7 +91,7 @@ def actual_burn(lines: list[BurnLine], planned_by_period: dict[int, float],
         else:
             row.committed += l.amount
 
-    cp, ca, cc = 0.0, out.before_t1, 0.0
+    cp, ca, cc = 0.0, out.before_start, 0.0
     for n in sorted(rows):
         r = rows[n]
         r.complete = n <= elapsed_t
@@ -114,12 +117,17 @@ def actual_burn(lines: list[BurnLine], planned_by_period: dict[int, float],
     return out
 
 
-def variance(actual_rate: float | None, required_rate: float | None
-             ) -> tuple[float | None, float | None, str | None]:
-    """(actual - required, actual / required - 1, "over" | "under" | "on")."""
+def variance(actual_rate: float | None, required_rate: float | None,
+             tolerance: float = 0.10) -> tuple[float | None, float | None, str | None]:
+    """(actual - required, actual / required - 1, "over" | "under" | "on").
+
+    "on" when the actual rate is within ``tolerance`` (a fraction of required) of required."""
     if actual_rate is None or required_rate is None:
         return None, None, None
     diff = actual_rate - required_rate
     pct = None if required_rate == 0 else actual_rate / required_rate - 1
-    state = "on" if abs(diff) < 0.005 else ("over" if diff > 0 else "under")
+    if pct is None:
+        state = "on" if abs(diff) < 0.005 else ("over" if diff > 0 else "under")
+    else:
+        state = "on" if abs(pct) <= tolerance + 1e-12 else ("over" if diff > 0 else "under")
     return diff, pct, state

@@ -86,3 +86,8 @@ Every project document also carries a `crosscheck` block. It compares pmkit's fi
 the values Excel shows, at the workbook's Report date, and explains the known differences,
 such as inclusive task durations. Any other difference becomes a `CROSSCHECK_MISMATCH`
 warning. A workbook saved without recalculation gets a `STALE_OR_MISSING_CACHE` warning.
+
+Thresholds that are judgement calls can be changed: `--burn-tolerance` (default 0.10: a burn
+rate within 10% of required is on track) and `--comparison-thresholds ON_TRACK BREACH`
+(default 0.05 0.15, for the gaps between progress measures). The same settings go in
+pmkit.toml as `burn_tolerance`, `comparison_on_track` and `comparison_breach`.

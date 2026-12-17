@@ -105,3 +105,8 @@ def test_es_refusals():
 def test_es_done():
     es = earned_schedule({1: 100, 2: 100}, 200, 3)
     assert es.es == 2 and es.ieac_t == 3
+
+
+def test_cpi_refused_when_nothing_earned():
+    m = cpi_based(inputs(cpi=0.0, ev=0))
+    assert m.refused_reason == "NO_EARNED_VALUE" and m.eac is None

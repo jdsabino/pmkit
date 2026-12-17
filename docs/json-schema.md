@@ -291,3 +291,22 @@ sheet, row and field. If a table's always-filled formula columns are blank on ev
 workbook was saved without calculated values (for example by a script). That case adds one
 `STALE_OR_MISSING_CACHE` warning for the sheet, and its cells count as `missing_cache`, not as
 mismatches. Neither warning changes pmkit's own figures.
+
+## Fields added for the design layer (0.13.0)
+
+| Field | Meaning |
+| --- | --- |
+| `project.time_elapsed_pct` | share of the project's calendar days elapsed at as_of, both ends inclusive, 0..1; `time_elapsed_pct_periods` = periods_elapsed ÷ periods_total; null with `time_elapsed_reason` |
+| `budget.planned_pct_of_total`, `planned_with_contingency_pct_of_total` | planned (with contingency) ÷ total budget; null with `planned_pct_reason: "NO_BUDGET"` |
+| `actual_burn.series[]` | now spans every period from the project's first to its last, extended to any plan or actual outside them. `period` is the T number (0 or below before T1), `project_period` is 1 for the period holding the Start date (the count of `periods_elapsed`), plus `in_project` and `in_plan` |
+| `actual_burn.series[].required`, `cum_required` | the required linear rate in every project period (0 outside), and its running sum, which reaches total_budget at the end |
+| `actual_burn.series[].cum_required_to_go` | from the period at `periods_elapsed`: consumed to date + required to-go rate × project periods since; null before |
+| `actual_burn.actual_before_start` | replaces `actual_before_t1`: actuals dated before the series' first period |
+| `actual_burn.basis.state_tolerance` | `state` is `on` when \|actual ÷ required − 1\| ≤ this (default 0.10, `--burn-tolerance`, `burn_tolerance` in pmkit.toml) |
+| `progress.<measure>_reason` | why a measure is null: `NO_BUDGET`, `NOT_ASSESSED`, `NO_PLANNED_COST`, `NO_PLANNED_HOURS`, `NO_TASK_DATES`, `NO_DURATION`, `NO_ACTUAL_COST` |
+| `progress.budget_progress_actual`, `_committed`, `_committed_stale` | budget progress split into Actual and Committed (they sum to `budget_progress`), and the part on commitments flagged `COMMITMENT_STALE` |
+| `progress.comparisons[]` | per pair (value−budget, value−effort, value−schedule): `gap_pct` = a − b, `status` (`on_track` up to 0.05, `attention` up to 0.15, `breach` above; symmetric; `--comparison-thresholds`, `comparison_on_track` / `comparison_breach` in pmkit.toml), `reason` when a side is null, `independent` (false for value−schedule), `meaning` |
+| `progress.tasks[].budget_progress` | (task actual + committed) ÷ task planned cost; null with `budget_progress_reason: "NO_PLANNED_COST"` |
+| `validation.findings[].affects` | the blocks or measures a finding bears on: for errors, every block it blocks; for warnings, a fixed table in `pmkit/model/affects.py`; `[]` when context only. Paths name a block or a field (`progress.cpi`, `progress.tasks[].cpi`) so a viewer can match on a prefix |
+
+`forecast.methods[].refused_reason` gains `NO_EARNED_VALUE`: the CPI-based method is refused when cost has been spent and nothing earned (CPI 0).

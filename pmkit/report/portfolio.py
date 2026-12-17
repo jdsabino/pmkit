@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from pmkit.model.affects import affects_for
 from pmkit.calc.portfolio_capacity import PeriodLoadIn, portfolio_capacity
 from pmkit.io.findings import Finding, Severity, status_of
 from pmkit.io.global_resources import GlobalResources
@@ -275,7 +276,8 @@ def portfolio_document(root: Path, projects: list[PortfolioProject], gr: GlobalR
     tagged = [f if isinstance(f, tuple) else (f, None)
               for f in portfolio_findings + gr.findings + cap_findings]
     own = [f for f, _ in tagged]
-    findings = [{**f.to_json(), "project": key} for f, key in tagged]
+    findings = [{**f.to_json(), "affects": affects_for(f.code), "project": key}
+                for f, key in tagged]
     for p in projects:
         findings += [{**f, "project": p.key} for f in p.doc["validation"]["findings"]]
     all_f = own + [f for p in projects for f in p.loaded.findings]

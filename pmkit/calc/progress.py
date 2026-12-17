@@ -215,3 +215,47 @@ def tracking_signals(progress: Progress) -> list[TrackSignal]:
         if len(close) >= TRACK_SHARE * len(pairs):
             out.append(TrackSignal(code, close, len(pairs)))
     return out
+
+
+# Comparisons between measures (design request). Only two inputs are independent (brief 6e):
+# value against budget and value against effort are the informative pairs; value against
+# schedule shares the % Complete input and is a secondary check.
+COMPARISON_PAIRS = (
+    ("value", "budget", True,
+     "negative: money is being spent faster than value is earned"),
+    ("value", "effort", True,
+     "negative: hours are being spent faster than value is earned"),
+    ("value", "schedule", False,
+     "both rest on % Complete; a gap means costly and long tasks advance at different rates"),
+)
+COMPARISON_ON_TRACK = 0.05
+COMPARISON_BREACH = 0.15
+
+
+def gap_status(gap: float | None, on_track: float = COMPARISON_ON_TRACK,
+               breach: float = COMPARISON_BREACH) -> str | None:
+    """Symmetric: a large positive gap often means % Complete is over-reported."""
+    if gap is None:
+        return None
+    g = abs(gap)
+    if g <= on_track + 1e-12:
+        return "on_track"
+    return "attention" if g <= breach + 1e-12 else "breach"
+
+
+def measure_reasons(p: Progress) -> dict[str, str | None]:
+    """Why each project-level measure is null; None when it has a value."""
+    assessed = p.counted
+    dated = [t for t in assessed if t.duration_days is not None]
+    return {
+        "budget_progress": None if p.budget_progress is not None else "NO_BUDGET",
+        "value_progress": None if p.value_progress is not None else (
+            "NOT_ASSESSED" if not assessed else "NO_PLANNED_COST"),
+        "effort_progress": None if p.effort_progress is not None else "NO_PLANNED_HOURS",
+        "effort_progress_people":
+            None if p.effort_progress_people is not None else "NO_PLANNED_HOURS",
+        "schedule_progress": None if p.schedule_progress is not None else (
+            "NOT_ASSESSED" if not assessed else "NO_TASK_DATES" if not dated else "NO_DURATION"),
+        "cpi": None if p.cpi is not None else "NO_ACTUAL_COST",
+        "cpi_tasks_only": None if p.cpi_tasks_only is not None else "NO_ACTUAL_COST",
+    }
