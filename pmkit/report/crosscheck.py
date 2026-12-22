@@ -17,14 +17,15 @@ for that sheet.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from typing import Any, Callable
 
-from pmkit.io.findings import Finding, Severity
+from pmkit.io.findings import Finding, Severity, _jsonable as _plain
 from pmkit.io.loader import LoadedProject
 from pmkit.io.workbook import as_date, as_number, is_blank, is_excel_error
 from pmkit.model.schema import DELIVERABLES, EVENTS, OVERVIEW_SHEET, RESOURCE_MAP, WBS
 
+EXCEL_DAY_ZERO = date(1899, 12, 30)
 MONEY_TOL, FRAC_TOL, HOURS_TOL = 0.01, 1e-6, 0.01
 
 # Explanation codes, documented in docs/json-schema.md.
@@ -86,6 +87,11 @@ def _iso(v: Any) -> Any:
     return d.isoformat() if d else v
 
 
+def _day_zero(v: Any) -> Any:
+    """A date cell holding 0 is Excel's day 0; openpyxl hands it over as the time 00:00."""
+    return EXCEL_DAY_ZERO if v == time(0) else v
+
+
 class Collector:
     def __init__(self) -> None:
         self.checks: list[Check] = []
@@ -99,6 +105,7 @@ class Collector:
             self.checks.append(Check(sheet, row, id_, field, excel, pmkit, "missing_cache"))
             return
         if tol is None:
+            excel = _day_zero(excel)
             same = _text(excel) == _text(pmkit)
         else:
             same = _num_equal(excel, pmkit, tol)
@@ -314,8 +321,4 @@ def _overview_cells(p: LoadedProject) -> dict[str, tuple[int, Any]]:
 
 
 def _jsonable(v: Any) -> Any:
-    if isinstance(v, date):
-        return v.isoformat()
-    if isinstance(v, float):
-        return round(v, 6)
-    return v
+    return round(v, 6) if isinstance(v, float) else _plain(v)

@@ -1,11 +1,11 @@
 """Cross-check against Excel's cached values."""
 
-from datetime import date
+from datetime import date, time, timedelta
 
 import openpyxl
 
 from pmkit.io.loader import load_project
-from pmkit.report.crosscheck import Collector, crosscheck
+from pmkit.report.crosscheck import Collector, _jsonable, crosscheck
 from pmkit.report.project import project_document
 
 
@@ -74,3 +74,8 @@ def test_collector_text_and_numbers():
     c.add("X", 4, None, "Cost", 100.004, 100.0, 0.01)
     c.add("X", 5, None, "Cost", None, 0.0, 0.01)        # nothing on either side: not checked
     assert [k.status for k in c.checks] == ["match", "match", "match"]
+
+
+def test_times_and_durations_are_serialisable():
+    assert [_jsonable(v) for v in (time(12, 30), timedelta(hours=30), 1.23456789, None)] == \
+        ["12:30:00", "1 day, 6:00:00", 1.234568, None]
